@@ -15,17 +15,17 @@
 """
 Lanza todo el proyecto con un solo comando.
 
-    gazebo.launch.py         Gazebo, robot, controladores, gait_node, sensores, RViz
+    gazebo_launch.py         Gazebo, robot, controladores, gait_node, sensores, RViz
     joy_to_twist             joystick (/hexapod/joystick) → /hexapod/cmd_vel
-    microros_agent.launch.py (si use_microros:=true) conecta la ESP32 por USB
+    microros_agent_launch.py (si use_microros:=true) conecta la ESP32 por USB
 
 El teclado (keyboard_teleop) va en otra terminal porque necesita leer el
 teclado: ros2 run hexapod_control keyboard_teleop
 
 Uso:
-    ros2 launch hexapod_bringup bringup.launch.py
-    ros2 launch hexapod_bringup bringup.launch.py use_microros:=true serial_port:=/dev/ttyUSB0
-    ros2 launch hexapod_bringup bringup.launch.py use_microros:=true agent:=docker
+    ros2 launch hexapod_bringup bringup_launch.py
+    ros2 launch hexapod_bringup bringup_launch.py use_microros:=true serial_port:=/dev/ttyUSB0
+    ros2 launch hexapod_bringup bringup_launch.py use_microros:=true agent:=docker
 """
 
 import os
@@ -45,7 +45,7 @@ def generate_launch_description():
     launch_dir = os.path.join(bringup_share, 'launch')
 
     gazebo = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(launch_dir, 'gazebo.launch.py')),
+        PythonLaunchDescriptionSource(os.path.join(launch_dir, 'gazebo_launch.py')),
         launch_arguments={'use_rviz': LaunchConfiguration('use_rviz'),
                           'headless': LaunchConfiguration('headless'),
                           'world': LaunchConfiguration('world')}.items(),
@@ -60,7 +60,7 @@ def generate_launch_description():
     )
 
     microros_agent = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(launch_dir, 'microros_agent.launch.py')),
+        PythonLaunchDescriptionSource(os.path.join(launch_dir, 'microros_agent_launch.py')),
         launch_arguments={'serial_port': LaunchConfiguration('serial_port'),
                           'agent': LaunchConfiguration('agent')}.items(),
         condition=IfCondition(LaunchConfiguration('use_microros')),

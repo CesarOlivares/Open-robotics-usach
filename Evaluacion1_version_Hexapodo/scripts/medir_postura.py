@@ -27,6 +27,7 @@ Uso (con la simulación corriendo):
 import argparse
 import math
 
+from comun import stamp
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.node import Node
@@ -52,7 +53,7 @@ def main():
 
     def on_odom(m):
         p, q = m.pose.pose.position, m.pose.pose.orientation
-        now = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        now = stamp(m)
         if state['t0'] is None:
             if p.z < args.desde_altura:
                 return

@@ -19,7 +19,7 @@ Registra cómo se pone de pie el robot y guarda docs/img/subida.png.
 Lanzar ANTES que la simulación (o justo al lanzarla), porque registra desde
 que llega el primer dato:
     python3 scripts/registrar_subida.py &
-    ros2 launch hexapod_bringup gazebo.launch.py headless:=true use_rviz:=false
+    ros2 launch hexapod_bringup gazebo_launch.py headless:=true use_rviz:=false
 
 Grafica la altura del cuerpo (odometría de referencia) y el torque del fémur
 y la tibia de la pata LF durante las fases recoger → parar → de pie.
@@ -27,6 +27,7 @@ y la tibia de la pata LF durante las fases recoger → parar → de pie.
 
 import os
 
+from comun import stamp
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
@@ -49,7 +50,7 @@ def main():
         st['z'] = m.pose.pose.position.z
 
     def on_js(m):
-        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        t = stamp(m)
         if st['z'] is None or t <= 0:
             return
         d = dict(zip(m.name, m.effort))

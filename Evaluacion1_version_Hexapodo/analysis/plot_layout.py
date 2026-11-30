@@ -29,14 +29,13 @@ import math
 import os
 import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
+from hexapod_control.description import load_urdf
 from hexapod_control.kinematics import ik, leg_geometry_from_urdf
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from scipy.spatial import ConvexHull  # noqa: E402
-import xacro  # noqa: E402
 
 LEGS = ('lf', 'lm', 'lr', 'rf', 'rm', 'rr')
 NAVY, ORANGE, DARK, GREY = '#002F6C', '#EA7600', '#26262B', '#9EA3AB'
@@ -149,9 +148,7 @@ def main():
         os.path.dirname(__file__), '..', 'docs', 'img', 'layout.png'))
     args = ap.parse_args()
 
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod.urdf.xacro')
-    root = ET.fromstring(xacro.process_file(path).toxml())
+    root = ET.fromstring(load_urdf())
     q = standing_pose(root, 0.060, 0.100) if args.pose == 'stand' else {}
     poses = link_poses(root, q)
 

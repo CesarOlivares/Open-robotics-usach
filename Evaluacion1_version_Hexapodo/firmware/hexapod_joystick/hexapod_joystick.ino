@@ -1,51 +1,17 @@
 /*
- * Hexápodo — firmware del joystick (ESP32 o ESP32-S3 + micro-ROS por USB serial)
- * ============================================================================
+ * Hexápodo — firmware del joystick (ESP32 o ESP32-S3, micro-ROS por USB serial).
  *
- * Qué hace:
- *   Lee los 2 ejes y el botón de un módulo joystick analógico (tipo KY-023),
- *   normaliza los ejes a [-1, 1] y los publica en ROS 2 como sensor_msgs/Joy
- *   en /hexapod/joystick, 20 veces por segundo. En ROS, joy_to_twist los
- *   convierte en velocidad para el hexápodo (/hexapod/cmd_vel):
- *     axes[0]   eje X (izquierda/derecha) → giro, o paso lateral
- *     axes[1]   eje Y (adelante/atrás)    → avance
- *     buttons[0] botón (apretar la palanca) → cambia giro ↔ paso lateral
+ * Lee los 2 ejes y el botón de un joystick analógico (KY-023), lleva cada eje
+ * a [-1, 1] y los publica a 20 Hz como sensor_msgs/Joy en /hexapod/joystick.
+ * La zona muerta, la curva y las velocidades NO están aquí: viven en
+ * joy_to_twist (config/joystick.yaml), para ajustarlas sin reprogramar.
  *
- * Qué NO hace:
- *   No aplica zona muerta, curva ni velocidades: eso vive en joy_to_twist
- *   (config/joystick.yaml), donde se ajusta sin reprogramar la placa. La
- *   placa solo entrega el valor continuo del eje: todo el gradiente de la
- *   palanca llega a ROS.
- *
- * Comunicación (micro-ROS):
- *   placa ──USB serial 115200──► micro_ros_agent (PC) ──DDS──► nodos ROS 2
- *
- * Placas y conexiones (ver docs/joystick_esp32.md):
- *                    ESP32 DevKit (V1)     ESP32-S3 DevKitC-1
- *   Joystick VCC  →  3V3                  3V3     (¡no 5 V! el ADC admite 3,3 V)
- *   Joystick GND  →  GND                  GND
- *   Joystick VRx  →  GPIO34 (ADC1)        GPIO1 (ADC1)
- *   Joystick VRy  →  GPIO35 (ADC1)        GPIO2 (ADC1)
- *   Joystick SW   →  GPIO32               GPIO4
- *   Se usa ADC1 porque ADC2 no funciona cuando el WiFi está activo (por si
- *   más adelante se pasa a micro-ROS por WiFi).
- *
- * LED: parpadea esperando al agente; fijo cuando está conectado.
- *   ESP32: LED azul (GPIO2). ESP32-S3: LED RGB integrado (verde = conectado).
- *
- * Requisitos: núcleo esp32 2.0.x y la librería micro_ros_arduino (jazzy).
- *   La librería trae micro-ROS precompilado solo para ESP32 clásica; para la
- *   ESP32-S3 se usa PlatformIO (firmware/platformio.ini), que compila
- *   micro-ROS para la placa elegida con este mismo archivo.
- *
- * Basado en el firmware del joystick de Octavius (Evaluación 1), que a su
- * vez parte del ejemplo oficial micro-ros_reconnection_example.
+ * Conexiones, compilación y prueba: docs/joystick_esp32.md.
+ * Basado en el firmware de Octavius y en micro-ros_reconnection_example.
  */
 
-// Dos formas de compilar (ver docs/joystick_esp32.md):
-//   Arduino IDE / arduino-cli  → librería micro_ros_arduino (ESP32 clásica)
-//   PlatformIO                 → micro_ros_platformio (ESP32 y ESP32-S3);
-//                                platformio.ini define HEXAPOD_PIO
+// PlatformIO (ESP32 y ESP32-S3) define HEXAPOD_PIO; el IDE de Arduino usa
+// micro_ros_arduino, que solo trae micro-ROS compilado para la ESP32 clásica.
 #if defined(HEXAPOD_PIO)
 #include <Arduino.h>
 #include <micro_ros_platformio.h>
@@ -66,7 +32,8 @@
 #endif
 
 // ---------------------------------------------------------------------
-// Configuración (los pines cambian según la placa elegida al compilar)
+// Configuración (los pines cambian según la placa elegida al compilar).
+// Los ejes van en el ADC1 porque el ADC2 deja de funcionar con WiFi activo.
 // ---------------------------------------------------------------------
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
 const int PIN_AXIS_X = 1;       // VRx  (ADC1_CH0)
@@ -80,11 +47,11 @@ const int PIN_BUTTON = 32;      // SW (activo en bajo)
 const int LED_PIN = 2;          // LED azul de la ESP32 DevKit
 #endif
 
-const int ADC_MAX = 4095;       // ADC de 12 bits: lecturas de 0 a 4095
+const int ADC_MAX = 4095;       // ADC de 12 bits
 const int SAMPLES_PER_READ = 8; // promedio para reducir el ruido del ADC
 const int CALIBRATION_SAMPLES = 64;
 
-const unsigned int PUBLISH_PERIOD_MS = 50;   // 50 ms → 20 Hz
+const unsigned int PUBLISH_PERIOD_MS = 50;   // 20 Hz
 
 // ---------------------------------------------------------------------
 // Entidades micro-ROS
@@ -271,7 +238,7 @@ void setup() {
 #endif
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 
-  analogReadResolution(12);         // 0..4095
+  analogReadResolution(12);
   analogSetAttenuation(ADC_11db);   // rango de entrada 0..3,3 V
 
   delay(500);                       // deja estabilizar el joystick

@@ -71,7 +71,7 @@ de Gazebo, el de RViz y la cinemática digan cosas distintas.
 - `urdf/leg.xacro`: macro de una pata (coxa, fémur, tibia, pie esférico),
   con los servos dibujados donde van y el centro de masa ponderado de pieza
   + servo en cada link.
-- `urdf/leg_test.urdf.xacro`: una pata sola sobre un soporte.
+- `urdf/leg_test.xacro`: una pata sola sobre un soporte.
 - `hexapod_control/kinematics.py`: `fk`, `ik` y `leg_geometry_from_urdf`
   (lee L1, L2, L3 y los límites desde el propio URDF). Si el punto no se
   alcanza o sale de los límites, lanza `UnreachableError`.
@@ -157,8 +157,8 @@ la batería queda a **52 mm del suelo**.
 **Cómo verlo**
 
 ```bash
-ros2 launch hexapod_description display.launch.py                  # hexápodo, 18 sliders
-ros2 launch hexapod_description display.launch.py model:=leg_test   # una pata
+ros2 launch hexapod_description display_launch.py                  # hexápodo, 18 sliders
+ros2 launch hexapod_description display_launch.py model:=leg_test   # una pata
 python3 analysis/plot_layout.py                                     # regenera la figura
 ```
 
@@ -193,7 +193,7 @@ python3 analysis/plot_layout.py                                     # regenera l
 | `hexapod_bringup/config/gait.yaml` | Posturas recogida y de pie, tiempos |
 | `hexapod_bringup/config/gz_bridge.yaml` | `/clock`, `/hexapod/odom`, `/tf` |
 | `hexapod_bringup/worlds/hexapod_world.sdf` | Suelo plano y tres objetos al frente para la cámara |
-| `hexapod_bringup/launch/gazebo.launch.py` | Gazebo → robot → broadcaster → controlador → `gait_node`, en ese orden |
+| `hexapod_bringup/launch/gazebo_launch.py` | Gazebo → robot → broadcaster → controlador → `gait_node`, en ese orden |
 | `hexapod_control/robot_model.py` | Lee del URDF el montaje y la geometría de cada pata; cambia entre marco del cuerpo y de la pata |
 | `hexapod_control/gait_node.py` | Postura suave (en E4 suma la marcha) |
 
@@ -243,7 +243,7 @@ de pie, en cambio, es confiable: ver E4 y E8.)*
 **Cómo verlo**
 
 ```bash
-ros2 launch hexapod_bringup gazebo.launch.py                 # Gazebo + RViz
+ros2 launch hexapod_bringup gazebo_launch.py                 # Gazebo + RViz
 python3 scripts/medir_postura.py --segundos 60               # en otra terminal
 ros2 control list_controllers
 ```
@@ -349,7 +349,7 @@ el dato de partida del estudio de dimensiones.
 **Cómo verlo**
 
 ```bash
-ros2 launch hexapod_bringup gazebo.launch.py
+ros2 launch hexapod_bringup gazebo_launch.py
 ros2 run hexapod_control keyboard_teleop          # en otra terminal
 python3 scripts/medir_marcha.py                   # o medir la velocidad
 ```
@@ -378,7 +378,7 @@ python3 scripts/medir_marcha.py                   # o medir la velocidad
 
 | Archivo | Rol |
 |---|---|
-| `hexapod_description/urdf/sensors_gazebo.xacro` | Plugin de cámara (66°, 640 × 480, 15 Hz, ruido) y de IMU (100 Hz, ruido gaussiano del orden de la BNO085: giroscopio 0,005 rad/s, acelerómetro 0,03 m/s²) |
+| `hexapod_description/urdf/gazebo.xacro` (en E5 era `sensors_gazebo.xacro`) | Plugin de cámara (66°, 640 × 480, 15 Hz, ruido) y de IMU (100 Hz, ruido gaussiano del orden de la BNO085: giroscopio 0,005 rad/s, acelerómetro 0,03 m/s²) |
 | `hexapod_bringup/config/gz_bridge.yaml` | Puentes de `/hexapod/imu`, `/hexapod/camera/image` y `/hexapod/camera/camera_info` |
 | `hexapod_bringup/config/bringup.rviz` | Panel con la imagen de la cámara |
 | `scripts/verificar_sensores.py` | Evidencia D12–D13 |
@@ -404,7 +404,7 @@ queda sobre el centro por la inclinación de 10° hacia el suelo:
 **Cómo verlo**
 
 ```bash
-ros2 launch hexapod_bringup gazebo.launch.py     # RViz muestra la imagen
+ros2 launch hexapod_bringup gazebo_launch.py     # RViz muestra la imagen
 ros2 topic hz /hexapod/imu
 python3 scripts/verificar_sensores.py
 ```
@@ -467,8 +467,8 @@ Un test comprueba que `joystick.yaml` y el teclado respetan este tope.
 | `firmware/platformio.ini` | Compila el mismo `.ino` para ESP32-S3 o ESP32 con `micro_ros_platformio` |
 | `hexapod_control/joy_to_twist.py` | Joy → Twist con zona muerta, expo y modo giro/lateral |
 | `hexapod_bringup/config/joystick.yaml` | Zona muerta, expo, velocidades máximas y sentido de cada eje |
-| `hexapod_bringup/launch/microros_agent.launch.py` | Agente micro-ROS nativo o en Docker (de Octavius) |
-| `hexapod_bringup/launch/bringup.launch.py` | Todo junto: Gazebo + control + `joy_to_twist` (+ agente si `use_microros:=true`) |
+| `hexapod_bringup/launch/microros_agent_launch.py` | Agente micro-ROS nativo o en Docker (de Octavius) |
+| `hexapod_bringup/launch/bringup_launch.py` | Todo junto: Gazebo + control + `joy_to_twist` (+ agente si `use_microros:=true`) |
 | `scripts/probar_joystick.py` | Evidencia D15: joystick simulado y gráfico del gradiente |
 | `instalar.sh` | Instalación y compilación en un comando |
 
@@ -508,9 +508,9 @@ pieza) y que funciona en **otro PC** siguiendo solo `INICIO_RAPIDO.md`.
 
 | Archivo | Rol |
 |---|---|
-| `hexapod_bringup/launch/bringup.launch.py` | Un comando para todo (hecho en E6) |
+| `hexapod_bringup/launch/bringup_launch.py` | Un comando para todo (hecho en E6) |
 | `scripts/prueba_integracion.py` | Recorre la cadena completa como un usuario y evalúa 8 puntos con criterio numérico; termina con código 0 o 1 |
-| `scripts/prueba_en_limpio.sh` | Copia el **último commit** (sin `build/` ni `install/`) a un contenedor `ros:jazzy` vacío y sigue solo el inicio rápido: `./instalar.sh --test`, `display.launch.py` y `bringup.launch.py` + prueba de integración |
+| `scripts/prueba_en_limpio.sh` | Copia el **último commit** (sin `build/` ni `install/`) a un contenedor `ros:jazzy` vacío y sigue solo el inicio rápido: `./instalar.sh --test`, `display_launch.py` y `bringup_launch.py` + prueba de integración |
 | `instalar.sh` | Ahora también funciona como root (sin `sudo`), como en un contenedor o un PC recién instalado |
 | `test_config_consistency.py` | (de E3–E6) nombres, órdenes y topes iguales entre URDF y YAML |
 
@@ -537,8 +537,8 @@ falla ahí. Es lo más parecido al PC del profesor.
 | Paso | Resultado |
 |---|---|
 | `./instalar.sh --test` | rosdep instaló todo, compilaron los 3 paquetes, **74/74 tests** ✅ |
-| `display.launch.py use_gui:=false` | 18 articulaciones en `/joint_states` ✅ (RViz no abre sin pantalla, es esperado) |
-| `bringup.launch.py headless:=true` + integración | **8/8 CUMPLE**; ambos controladores *active*; sin errores en el log ✅ |
+| `display_launch.py use_gui:=false` | 18 articulaciones en `/joint_states` ✅ (RViz no abre sin pantalla, es esperado) |
+| `bringup_launch.py headless:=true` + integración | **8/8 CUMPLE**; ambos controladores *active*; sin errores en el log ✅ |
 
 Los resultados coinciden con los de mi PC: la simulación es reproducible
 (la física es determinista con el mismo paso de 1 ms).
@@ -548,7 +548,7 @@ Los resultados coinciden con los de mi PC: la simulación es reproducible
 **Cómo correrlo**
 
 ```bash
-ros2 launch hexapod_bringup bringup.launch.py headless:=true use_rviz:=false
+ros2 launch hexapod_bringup bringup_launch.py headless:=true use_rviz:=false
 python3 scripts/prueba_integracion.py          # en otra terminal, ~1 min
 ./scripts/prueba_en_limpio.sh                  # PC limpio en Docker, ~15 min
 ```
@@ -690,3 +690,34 @@ revisaron todos los `import` de nodos, launch, scripts y análisis contra los
 `scipy` (los usan los scripts de evidencia), y se agregaron a
 `hexapod_bringup`. `rosdep check` responde *All system dependencies have been
 satisfied*. La prueba en un PC limpio (contenedor `ros:jazzy`) es parte de E7.
+
+---
+
+## Revisión de código limpio
+
+Revisión de todo el código con los criterios de *Código Limpio* (R. C.
+Martin), cuidando que siga siendo fácil de leer para un estudiante. No cambia
+el comportamiento: los 81 tests y la prueba de integración (8/8) dan los
+mismos números que antes.
+
+| Problema | Dónde | Cambio |
+|---|---|---|
+| β con dos valores (0,5 en el código, 0,6 en `gait.yaml`) | `gait.py`, `gait_node.py` | `GaitParams.duty = 0.6`; `gait_node` toma sus valores por defecto de `GaitParams`, así cada número vive en un solo lugar. El test del trípode se adaptó a β = 0,6 y se agregó uno con β = 0,5 |
+| Funciones copiadas en varios archivos | 7 scripts y 6 tests | `scripts/comun.py` (`yaw_of`, `stamp`, `in_body`, `YawAccumulator`, `ALTURA_DE_PIE_MIN`) y `hexapod_control/description.py` (`load_urdf`, `load_params`) |
+| Funciones largas que hacen varias cosas | `TripodGait.update`, `design_study.evaluate`, `main` de `medir_marcha` y `probar_joystick` | Cada caso en una función con nombre: `_land`, `_lift_off`, `_swing`; `_check_stride`, `_check_torques`, `_check_footprint`, `_check_packaging` |
+| Cabecera del firmware de 44 líneas que repetía `joystick_esp32.md` | `hexapod_joystick.ino` | 10 líneas y un enlace a la guía; se quedan los comentarios que explican *por qué* |
+| Números y textos mágicos | `0.095`, `1e-6`, `1e-12`, claves como `'torque fémur [N·m]'` | Constantes con nombre (`ALTURA_DE_PIE_MIN`, `EPS_SPEED`, `EPS`, `FEMUR_TORQUE`…) |
+
+**Archivos renombrados**, para seguir el estilo de los ejemplos de clases
+(`arm_robot.xacro`, `gz_robot_world_launch.py`):
+
+| Antes | Ahora |
+|---|---|
+| `urdf/hexapod.urdf.xacro`, `urdf/leg_test.urdf.xacro` | `urdf/hexapod.xacro`, `urdf/leg_test.xacro` |
+| `urdf/macros/inertial.xacro` | `urdf/inertial.xacro` (una carpeta para un archivo no aportaba) |
+| `urdf/gazebo.xacro` + `urdf/sensors_gazebo.xacro` | `urdf/gazebo.xacro`: todo lo que solo existe en Gazebo, como `arm_robot.gazebo` |
+| `launch/*.launch.py` | `launch/*_launch.py` (`bringup_launch.py`, `display_launch.py`…) |
+
+El criterio para dividir el modelo en archivos está explicado en
+[`docs/GUIA_DESDE_CERO.md`](docs/GUIA_DESDE_CERO.md) («Por qué varios
+archivos y no uno grande»).

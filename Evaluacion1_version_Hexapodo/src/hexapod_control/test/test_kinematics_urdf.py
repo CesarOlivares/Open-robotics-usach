@@ -15,47 +15,28 @@
 """
 La pata del URDF coincide con kinematics.fk (evidencia D4 del plan).
 
-Se procesa urdf/leg_test.urdf.xacro, se encadenan las transformadas de sus
+Se procesa urdf/leg_test.xacro, se encadenan las transformadas de sus
 juntas (lo mismo que hace robot_state_publisher para publicar la TF) y la
 posición del pie se compara con fk() para ángulos al azar.
 """
 
 import math
-import os
 import random
 import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
+from hexapod_control.description import load_params, load_urdf
 from hexapod_control.kinematics import fk, leg_geometry_from_urdf
 import numpy as np
 import pytest
-import xacro
 
 CHAIN = ['test_coxa_joint', 'test_femur_joint', 'test_tibia_joint', 'test_foot_joint']
-
-
-def read_params():
-    """Valores numéricos de hexapod_params.xacro (la fuente de verdad)."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod_params.xacro')
-    out = {}
-    for prop in ET.parse(path).getroot():
-        try:
-            out[prop.get('name')] = float(prop.get('value'))
-        except (TypeError, ValueError):
-            pass
-    return out
-
-
-PARAMS = read_params()
+PARAMS = load_params()
 
 
 @pytest.fixture(scope='module')
 def urdf_xml():
     """URDF de la pata de prueba, ya procesado por xacro."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'leg_test.urdf.xacro')
-    return xacro.process_file(path).toxml()
+    return load_urdf('leg_test.xacro')
 
 
 def rot_rpy(r, p, y):

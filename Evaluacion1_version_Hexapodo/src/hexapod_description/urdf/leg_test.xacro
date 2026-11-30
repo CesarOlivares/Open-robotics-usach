@@ -4,14 +4,14 @@
 
   Monta la macro de pata sobre un soporte fijo para revisar en RViz que la
   pata coincide con la cinemática directa de kinematics.py. El hexápodo
-  completo está en hexapod.urdf.xacro.
+  completo está en hexapod.xacro.
 
-    ros2 launch hexapod_description display.launch.py model:=leg_test
+    ros2 launch hexapod_description display_launch.py model:=leg_test
 -->
 <robot name="hexapod_leg_test" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <xacro:include filename="$(find hexapod_description)/urdf/hexapod_params.xacro"/>
-  <xacro:include filename="$(find hexapod_description)/urdf/macros/inertial.xacro"/>
+  <xacro:include filename="$(find hexapod_description)/urdf/inertial.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/materials.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/leg.xacro"/>
 

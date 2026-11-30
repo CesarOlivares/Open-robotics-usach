@@ -29,6 +29,7 @@ Uso (con la simulación corriendo y el robot de pie):
 import argparse
 import math
 
+from comun import ALTURA_DE_PIE_MIN, in_body, stamp, yaw_of, YawAccumulator
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 import rclpy
@@ -43,11 +44,8 @@ PRUEBAS = {
     'giro_izq': (0.0, 0.0, 0.4),
     'giro_der': (0.0, 0.0, -0.4),
 }
-
-
-def yaw_of(q):
-    """Ángulo de guiñada (en torno a z) de un cuaternión."""
-    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+ERROR_MAX = 0.20          # D11: error de velocidad aceptado
+QUIETO = (0.0, 0.0, 0.0)
 
 
 class Medidor(Node):
@@ -60,27 +58,20 @@ class Medidor(Node):
         self.create_subscription(Odometry, '/hexapod/odom', self.on_odom, 50)
         self.create_subscription(JointState, '/joint_states', self.on_js, 50)
         self.odom = None
-        self.raw_yaw = 0.0
-        self.yaw_acc = 0.0
+        self.yaw = YawAccumulator()
         self.effort = {}
+        self.zmin = math.inf
         self.record = False
 
     def on_odom(self, m):
-        """Guarda la última pose (t, x, y, z, yaw)."""
+        """Guarda la última pose (t, x, y, z, giro acumulado)."""
         p = m.pose.pose.position
-        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
-        yaw = yaw_of(m.pose.pose.orientation)
-        # Giro acumulado: el ángulo no "da la vuelta" al pasar ±π.
-        if self.odom is not None:
-            d = yaw - self.raw_yaw
-            self.yaw_acc += math.atan2(math.sin(d), math.cos(d))
-        self.raw_yaw = yaw
-        self.odom = (t, p.x, p.y, p.z, self.yaw_acc)
+        self.odom = (stamp(m), p.x, p.y, p.z, self.yaw.update(yaw_of(m.pose.pose.orientation)))
         if self.record:
             self.zmin = min(self.zmin, p.z)
 
     def on_js(self, m):
-        """Guarda el torque máximo por articulación mientras se registra."""
+        """Guarda los torques de cada articulación mientras se registra."""
         if self.record:
             for name, e in zip(m.name, m.effort):
                 self.effort.setdefault(name, []).append(abs(e))
@@ -100,6 +91,43 @@ class Medidor(Node):
             self.send(*cmd)
             rclpy.spin_once(self, timeout_sec=0.05)
 
+    def wait_standing(self):
+        """Espera a que el robot termine de pararse."""
+        while self.odom is None or self.odom[3] < ALTURA_DE_PIE_MIN:
+            rclpy.spin_once(self, timeout_sec=0.1)
+
+    def measure(self, cmd, seconds):
+        """Registra `seconds` con cmd; devuelve la velocidad medida (vx, vy, wz) del cuerpo."""
+        t0, x0, y0, _, yaw0 = self.odom
+        self.record, self.effort, self.zmin = True, {}, math.inf
+        self.wait_sim(seconds, cmd)
+        self.record = False
+        t1, x1, y1, _, yaw1 = self.odom
+        dt = t1 - t0
+        fwd, side = in_body(x1 - x0, y1 - y0, yaw0)
+        return fwd / dt, side / dt, (yaw1 - yaw0) / dt
+
+
+def velocity_error(cmd, meas):
+    """Error relativo de la velocidad medida y el texto de pedido y medido."""
+    if cmd[2] != 0.0:
+        err = abs(meas[2] - cmd[2]) / abs(cmd[2])
+        return err, f'wz={cmd[2]:+.3f} rad/s', f'wz={meas[2]:+.3f} rad/s'
+    v_cmd = math.hypot(cmd[0], cmd[1])
+    v_along = (meas[0] * cmd[0] + meas[1] * cmd[1]) / v_cmd   # componente en la dirección pedida
+    err = abs(v_along - v_cmd) / v_cmd
+    return err, f'v={v_cmd:.3f} m/s', f'v={v_along:.3f} m/s'
+
+
+def torque_stats(effort):
+    """Torque máximo y percentil 95 de coxa, fémur y tibia [N·m]."""
+    peaks, p95 = [], []
+    for seg in ('coxa', 'femur', 'tibia'):
+        vals = sorted(v for name, lst in effort.items() if f'_{seg}_' in name for v in lst)
+        peaks.append(vals[-1])
+        p95.append(vals[int(0.95 * (len(vals) - 1))])
+    return peaks, p95
+
 
 def main():
     """Corre las pruebas e imprime la tabla de resultados."""
@@ -112,9 +140,8 @@ def main():
     rclpy.init()
     n = Medidor()
     n.get_logger().info('esperando que el robot esté de pie...')
-    while n.odom is None or n.odom[3] < 0.095:
-        rclpy.spin_once(n, timeout_sec=0.1)
-    n.wait_sim(2.0, (0.0, 0.0, 0.0))
+    n.wait_standing()
+    n.wait_sim(2.0, QUIETO)
 
     print(f'\n{"prueba":12s} {"pedido":>22s} {"medido":>22s} {"error":>7s}  '
           f'{"z mín":>7s}  torque coxa/fémur/tibia [N·m]: máximo y percentil 95')
@@ -122,37 +149,17 @@ def main():
     for name in args.pruebas:
         cmd = PRUEBAS[name]
         n.wait_sim(args.arranque, cmd)
-        t0, x0, y0, _, yaw0 = n.odom
-        n.record, n.effort, n.zmin = True, {}, 1.0
-        n.wait_sim(args.segundos, cmd)
-        n.record = False
-        t1, x1, y1, _, yaw1 = n.odom
-        dt = t1 - t0
-        dyaw = yaw1 - yaw0
-        # Velocidad lineal medida en el marco del cuerpo (al inicio de la prueba)
-        c, s = math.cos(yaw0), math.sin(yaw0)
-        dx, dy = x1 - x0, y1 - y0
-        meas = ((c * dx + s * dy) / dt, (-s * dx + c * dy) / dt, dyaw / dt)
-        if cmd[2] != 0.0:
-            err = abs(meas[2] - cmd[2]) / abs(cmd[2])
-            ped, med = f'wz={cmd[2]:+.3f} rad/s', f'wz={meas[2]:+.3f} rad/s'
-        else:
-            vc, vm = math.hypot(cmd[0], cmd[1]), (meas[0] * cmd[0] + meas[1] * cmd[1])
-            err = abs(vm / vc - vc) / vc
-            ped, med = f'v={vc:.3f} m/s', f'v={vm / vc:.3f} m/s'
-        tq, p95 = [], []
-        for seg in ('coxa', 'femur', 'tibia'):
-            vals = sorted(v for k, lst in n.effort.items() if f'_{seg}_' in k for v in lst)
-            tq.append(vals[-1])
-            p95.append(vals[int(0.95 * (len(vals) - 1))])
-        resultados.append(err < 0.20)
-        print(f'{name:12s} {ped:>22s} {med:>22s} {err * 100:6.1f}%  '
-              f'{n.zmin * 1000:5.1f}mm  máx {tq[0]:.2f}/{tq[1]:.2f}/{tq[2]:.2f}  '
+        meas = n.measure(cmd, args.segundos)
+        err, pedido, medido = velocity_error(cmd, meas)
+        peaks, p95 = torque_stats(n.effort)
+        resultados.append(err < ERROR_MAX)
+        print(f'{name:12s} {pedido:>22s} {medido:>22s} {err * 100:6.1f}%  '
+              f'{n.zmin * 1000:5.1f}mm  máx {peaks[0]:.2f}/{peaks[1]:.2f}/{peaks[2]:.2f}  '
               f'p95 {p95[0]:.2f}/{p95[1]:.2f}/{p95[2]:.2f}')
-        n.wait_sim(2.0, (0.0, 0.0, 0.0))
+        n.wait_sim(2.0, QUIETO)
 
     print('\nD11:', 'CUMPLE' if all(resultados) else 'NO CUMPLE',
-          '(error de velocidad < 20 % en todas las pruebas)')
+          f'(error de velocidad < {ERROR_MAX:.0%} en todas las pruebas)')
     n.destroy_node()
     rclpy.shutdown()
 

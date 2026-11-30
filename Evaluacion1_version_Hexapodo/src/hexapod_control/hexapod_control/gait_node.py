@@ -75,13 +75,15 @@ class GaitNode(Node):
     def __init__(self):
         """Lee parámetros y modelo, y crea el publicador y el temporizador."""
         super().__init__('gait_node')
+        g = GaitParams()   # los valores por defecto de la marcha viven en gait.py
         p = {name: self.declare_parameter(name, default).value for name, default in (
             ('robot_description', ''), ('rate', 50.0),
             ('stand_radial', 0.060), ('stand_height', 0.100),
             ('tuck_radial', 0.080), ('tuck_height', 0.030),
             ('tuck_time', 1.0), ('stand_time', 2.5),
-            ('period', 1.0), ('duty', 0.5), ('step_height', 0.03), ('max_step', 0.06),
-            ('max_accel', 0.4), ('max_alpha', 2.0), ('cmd_timeout', 0.5))}
+            ('period', g.period), ('duty', g.duty), ('step_height', g.step_height),
+            ('max_step', g.max_step), ('max_accel', g.max_accel),
+            ('max_alpha', g.max_alpha), ('cmd_timeout', 0.5))}
         if not p['robot_description']:
             raise RuntimeError('falta el parámetro robot_description')
         self.p = p

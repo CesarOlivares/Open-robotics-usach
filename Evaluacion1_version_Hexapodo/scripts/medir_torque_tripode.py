@@ -34,6 +34,7 @@ import argparse
 import subprocess
 import time
 
+from comun import ALTURA_DE_PIE_MIN
 from hexapod_control.robot_model import HexapodModel, LEG_NAMES
 from nav_msgs.msg import Odometry
 import rclpy
@@ -64,7 +65,7 @@ def main():
     node.create_subscription(Odometry, '/hexapod/odom',
                              lambda m: state.__setitem__('z', m.pose.pose.position.z), 10)
     # Espera el URDF y que el robot esté de pie (gait_node terminó de pararlo).
-    while state['urdf'] is None or state['z'] < 0.095:
+    while state['urdf'] is None or state['z'] < ALTURA_DE_PIE_MIN:
         rclpy.spin_once(node, timeout_sec=0.1)
     t0 = time.time()
     while time.time() - t0 < 2.0:

@@ -56,4 +56,4 @@ echo
 echo "Listo. En cada terminal nueva:"
 echo "    source $(pwd)/install/setup.bash"
 echo "Y para lanzar todo:"
-echo "    ros2 launch hexapod_bringup bringup.launch.py"
+echo "    ros2 launch hexapod_bringup bringup_launch.py"

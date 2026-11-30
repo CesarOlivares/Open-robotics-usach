@@ -11,7 +11,7 @@ Hexápodo de 18 articulaciones (servos MG996R) con cuerpo hexagonal regular, mod
 ```bash
 ./instalar.sh                                     # dependencias + compilación, un comando
 source install/setup.bash
-ros2 launch hexapod_bringup bringup.launch.py     # simulación completa
+ros2 launch hexapod_bringup bringup_launch.py     # simulación completa
 ```
 
 | Documento | Para qué |

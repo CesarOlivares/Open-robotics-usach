@@ -16,7 +16,7 @@
 
 import math
 
-from hexapod_control.gait import (GaitParams, GROUP_A, limit_command,
+from hexapod_control.gait import (GaitParams, GROUP_A, GROUP_B, limit_command,
                                   step_vector, TripodGait)
 import pytest
 
@@ -43,14 +43,22 @@ def test_quieto_sin_comando():
     assert g.phase == 0.0
 
 
-def test_siempre_tres_patas_apoyadas_y_alternadas():
-    """En todo instante apoya exactamente un grupo (3 patas)."""
+def test_siempre_un_tripode_apoyado():
+    """En todo instante apoya al menos un grupo completo y nunca vuelan los dos."""
     g = TripodGait(NAMES, HOMES)
     for _ in range(200):
         g.update(DT, (0.08, 0.0), 0.0)
         apoyadas = {n for i, n in enumerate(NAMES) if g.in_stance(i)}
-        assert len(apoyadas) == 3
-        assert apoyadas == set(GROUP_A) or apoyadas.isdisjoint(GROUP_A)
+        assert set(GROUP_A) <= apoyadas or set(GROUP_B) <= apoyadas
+
+
+def test_con_beta_medio_los_grupos_se_alternan_exacto():
+    """Con β = 0,5 apoya exactamente un grupo (3 patas) en cada instante."""
+    g = TripodGait(NAMES, HOMES, GaitParams(duty=0.5))
+    for _ in range(200):
+        g.update(DT, (0.08, 0.0), 0.0)
+        apoyadas = {n for i, n in enumerate(NAMES) if g.in_stance(i)}
+        assert apoyadas in (set(GROUP_A), set(GROUP_B))
 
 
 def test_pies_apoyados_a_la_altura_del_suelo():

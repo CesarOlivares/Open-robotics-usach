@@ -16,7 +16,7 @@
 """
 Prueba de integración del sistema completo (E7).
 
-Con bringup.launch.py corriendo, recorre toda la cadena como lo haría un
+Con bringup_launch.py corriendo, recorre toda la cadena como lo haría un
 usuario y comprueba cada punto con un criterio numérico:
 
     1. Articulaciones: /joint_states trae las 18 juntas.
@@ -32,7 +32,7 @@ Termina con código 0 si todo cumple y 1 si algo falla (sirve para la
 prueba en limpio).
 
 Uso:
-    ros2 launch hexapod_bringup bringup.launch.py headless:=true use_rviz:=false
+    ros2 launch hexapod_bringup bringup_launch.py headless:=true use_rviz:=false
     python3 scripts/prueba_integracion.py           # en otra terminal
 """
 
@@ -40,11 +40,11 @@ import math
 import os
 import sys
 import time
-import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
-
+from comun import in_body, stamp, yaw_of, YawAccumulator
 from geometry_msgs.msg import Twist
+from hexapod_control.description import load_params
 from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.qos import qos_profile_sensor_data
@@ -57,15 +57,7 @@ def expected_height():
     with open(os.path.join(get_package_share_directory('hexapod_bringup'),
                            'config', 'gait.yaml')) as f:
         h = yaml.safe_load(f)['gait_node']['ros__parameters']['stand_height']
-    params = ET.parse(os.path.join(get_package_share_directory('hexapod_description'),
-                                   'urdf', 'hexapod_params.xacro')).getroot()
-    r = next(float(p.get('value')) for p in params if p.get('name') == 'foot_radius')
-    return h + r
-
-
-def yaw_of(q):
-    """Guiñada de un cuaternión."""
-    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+    return h + load_params()['foot_radius']
 
 
 class Prueba:
@@ -81,34 +73,29 @@ class Prueba:
         n.create_subscription(Odometry, '/hexapod/odom', self._odom, 50)
         n.create_subscription(JointState, '/joint_states',
                               lambda m: setattr(self, 'joints', list(m.name)), 10)
-        n.create_subscription(Imu, '/hexapod/imu', lambda m: self._stamp('imu', m),
+        n.create_subscription(Imu, '/hexapod/imu', lambda m: self._record_stamp('imu', m),
                               qos_profile_sensor_data)
         n.create_subscription(Image, '/hexapod/camera/image',
-                              lambda m: self._stamp('image', m), qos_profile_sensor_data)
+                              lambda m: self._record_stamp('image', m), qos_profile_sensor_data)
         self.joy = n.create_publisher(Joy, '/hexapod/joystick', 10)
         self.twist = n.create_publisher(Twist, '/hexapod/cmd_vel', 10)
-        self.raw_yaw, self.yaw = None, 0.0
+        self.yaw = YawAccumulator()
 
     def _odom(self, m):
-        y = yaw_of(m.pose.pose.orientation)
-        if self.raw_yaw is not None:
-            d = y - self.raw_yaw
-            self.yaw += math.atan2(math.sin(d), math.cos(d))
-        self.raw_yaw = y
+        self.yaw.update(yaw_of(m.pose.pose.orientation))
         self.odom = m
 
-    def _stamp(self, key, m):
-        self.count[key].append(m.header.stamp.sec + m.header.stamp.nanosec * 1e-9)
+    def _record_stamp(self, key, m):
+        self.count[key].append(stamp(m))
 
     def t(self):
         """Tiempo simulado."""
-        s = self.odom.header.stamp
-        return s.sec + s.nanosec * 1e-9
+        return stamp(self.odom)
 
     def pose(self):
         """(x, y, z, yaw acumulado) del cuerpo en el mundo."""
         p = self.odom.pose.pose.position
-        return p.x, p.y, p.z, self.yaw
+        return p.x, p.y, p.z, self.yaw.total
 
     def spin_until(self, cond, timeout=120.0):
         """Procesa mensajes hasta que cond() sea verdadero (o timeout en s reales)."""
@@ -135,12 +122,6 @@ class Prueba:
                 next_pub = self.t() + 0.05
 
 
-def in_body(dx, dy, yaw):
-    """Desplazamiento del mundo expresado en el marco del cuerpo."""
-    return (math.cos(yaw) * dx + math.sin(yaw) * dy,
-            -math.sin(yaw) * dx + math.cos(yaw) * dy)
-
-
 def main():
     """Corre las 8 comprobaciones e imprime la tabla."""
     rclpy.init()
@@ -157,7 +138,7 @@ def main():
     stood = p.spin_until(lambda: p.odom is not None
                          and p.odom.pose.pose.position.z > z_ok - 0.002)
     if not stood:
-        print('NO CUMPLE  el robot no se paró en 120 s (¿está corriendo bringup.launch.py?)')
+        print('NO CUMPLE  el robot no se paró en 120 s (¿está corriendo bringup_launch.py?)')
         sys.exit(1)
     p.run(3.0)
 

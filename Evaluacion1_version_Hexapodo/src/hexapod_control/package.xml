@@ -12,16 +12,16 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
+  <!-- description.py: carga el URDF y las medidas de hexapod_description -->
+  <exec_depend>hexapod_description</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>
   <test_depend>python3-pytest</test_depend>
-  <!-- test_kinematics_urdf.py: procesa el modelo y encadena sus transformadas -->
-  <test_depend>hexapod_description</test_depend>
-  <test_depend>xacro</test_depend>
   <test_depend>python3-numpy</test_depend>
-  <test_depend>ament_index_python</test_depend>
 
   <export>
     <build_type>ament_python</build_type>

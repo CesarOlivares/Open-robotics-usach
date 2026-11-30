@@ -37,7 +37,7 @@ import os
 from hexapod_control.design_study import (choose, Components, Design, evaluate,
                                           foot_load, joint_torques, min_body_radius,
                                           min_coxa_length, min_femur_length,
-                                          Requirements, robustness, stride_points,
+                                          Requirements, robustness,
                                           sweep_lengths, torque_safety)
 from hexapod_control.kinematics import ik
 import matplotlib
@@ -75,9 +75,9 @@ def main():
           f'L2 ≥ {l2_min * 1000:.1f} mm; R ≥ {r_min * 1000:.1f} mm → R = {R * 1000:.0f} mm')
 
     # 2. Altura
-    H = round_up(req.clearance + comp.battery_below_base - comp.foot_radius)
-    print(f'2. Altura: H ≥ {(req.clearance + comp.battery_below_base - comp.foot_radius) * 1000:.1f}'
-          f' mm → H = {H * 1000:.0f} mm (altura libre '
+    h_min = req.clearance + comp.battery_below_base - comp.foot_radius
+    H = round_up(h_min)
+    print(f'2. Altura: H ≥ {h_min * 1000:.1f} mm → H = {H * 1000:.0f} mm (altura libre '
           f'{(H + comp.foot_radius - comp.battery_below_base) * 1000:.1f} mm)')
 
     # 3 y 4. Barrido de d y de L2 × L3
@@ -210,8 +210,9 @@ def fig_map(sweep, chosen, req):
     plt.colorbar(im, ax=ax, label='holgura mínima (× 10 mm o 0,1 rad)')
     ax.set_xlabel('L2 fémur [mm]')
     ax.set_ylabel('L3 tibia [mm]')
-    ax.set_title(f'Qué largos cumplen todo (L1 = {chosen.L1 * 1000:.0f}, R = '
-                 f'{chosen.R * 1000:.0f}, d = {chosen.d * 1000:.0f}, H = {chosen.H * 1000:.0f} mm)',
+    ax.set_title(f'Qué largos cumplen todo (L1 = {chosen.L1 * 1000:.0f}, '
+                 f'R = {chosen.R * 1000:.0f}, d = {chosen.d * 1000:.0f}, '
+                 f'H = {chosen.H * 1000:.0f} mm)',
                  color=NAVY, fontsize=11)
     ax.legend(loc='upper right', fontsize=7.5)
     fig.tight_layout()
@@ -255,7 +256,8 @@ def fig_leg(design, req):
     u = np.linspace(0, 1, 40)
     ax.plot((home + (u - 0.5) * req.stride) * 1000,
             (-design.H + req.swing_height * np.sin(math.pi * u)) * 1000,
-            '--', color=GREEN, lw=1.5, label=f'arco de vuelo (h = {req.swing_height * 1000:.0f} mm)')
+            '--', color=GREEN, lw=1.5,
+            label=f'arco de vuelo (h = {req.swing_height * 1000:.0f} mm)')
     ax.set_aspect('equal')
     ax.set_xlim(-35, 260)
     ax.set_ylim(-130, 140)

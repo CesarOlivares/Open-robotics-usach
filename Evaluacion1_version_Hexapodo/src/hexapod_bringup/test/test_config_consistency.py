@@ -25,10 +25,9 @@ import math
 import os
 import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
+from hexapod_control.description import load_urdf
 from hexapod_control.robot_model import HexapodModel
 import pytest
-import xacro
 import yaml
 
 CONFIG_DIR = os.path.join(os.path.dirname(__file__), '..', 'config')
@@ -43,10 +42,7 @@ def load_yaml(name):
 @pytest.fixture(scope='module')
 def urdf_xml():
     """URDF del hexápodo tal como lo procesa el launch de Gazebo."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod.urdf.xacro')
-    return xacro.process_file(
-        path, mappings={'controllers_file': '/tmp/controllers.yaml'}).toxml()
+    return load_urdf(mappings={'controllers_file': '/tmp/controllers.yaml'})
 
 
 def test_legs_controller_igual_a_gait_node(urdf_xml):

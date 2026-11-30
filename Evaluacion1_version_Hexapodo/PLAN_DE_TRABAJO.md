@@ -103,14 +103,14 @@ Notas para cuando se compren (no afectan la simulación):
 |---|---|---|---|
 | R1 | Paquete con sus directorios | Workspace con `hexapod_description`, `hexapod_control`, `hexapod_bringup` (§5) | `colcon build` sin errores |
 | R2 | Robot articulado en URDF/XACRO | XACRO modular: cuerpo hexagonal + una **macro de pata** instanciada 6 veces → 18 articulaciones | `check_urdf`, árbol con `urdf_to_graphviz` |
-| R3 | Modelo en RViz | `display.launch.py` | Captura |
+| R3 | Modelo en RViz | `display_launch.py` | Captura |
 | R4 | `joint_state_publisher` | `joint_state_publisher_gui` con **18 sliders** | Sliders mueven las patas |
 | R5 | Percepción en RViz: RobotModel y TF | `.rviz` con RobotModel, TF, imagen de la cámara e IMU | Captura |
 | R6 | Modelo en Gazebo | Base flotante, de pie sobre el suelo | Se sostiene ≥ 60 s sin hundirse ni deslizarse |
 | R7 | ≥ 2 plugins de sensores | **IMU** + **cámara** frontal | `ros2 topic hz` de ambos |
 | R8 | `ros2_control` + teclado | Teclado → velocidad del cuerpo → marcha trípode + cinemática inversa → 18 ángulos → `legs_controller` | Camina y gira con las teclas |
 | R9 | Conectividad y control con micro-ROS | **ESP32 + joystick → micro-ROS → mueve al hexápodo en la simulación** (como Octavius). La ESP32 aún no se compra: paquete, tópico y firmware quedan listos y se prueba publicando el tópico a mano (§3.6) | Con la ESP32: el joystick hace caminar al robot |
-| R10 | Todo con un launchfile | `bringup.launch.py` con argumentos | Un comando |
+| R10 | Todo con un launchfile | `bringup_launch.py` con argumentos | Un comando |
 | R11 | Estructura de carpetas | Estándar ROS 2 (§5) | Revisión |
 | R12 | Presentación PDF + editable, ≤ 15 min | Plantilla Beamer USACH de Octavius (pendiente, E9) | Checklist §8 |
 | R13 | Tutorial PDF + editable | Informe técnico (`docs/informe/`, LaTeX + PDF), `GUIA_DESDE_CERO.md` e `INICIO_RAPIDO.md` | Checklist §8 |
@@ -260,10 +260,10 @@ Esto ya limita bastante la geometría: patas largas y abiertas no son viables co
 Evaluacion1_version_Hexapodo/
 ├── README.md · INICIO_RAPIDO.md · PLAN_DE_TRABAJO.md · DOCUMENTACION.md · instalar.sh
 ├── src/
-│   ├── hexapod_description/   modelo: urdf/ (hexapod.urdf.xacro, hexapod_params.xacro ★, leg.xacro,
+│   ├── hexapod_description/   modelo: urdf/ (hexapod.xacro, hexapod_params.xacro ★, leg.xacro,
 │   │                          body.xacro, components.xacro, sensors.xacro, ros2_control.xacro,
-│   │                          gazebo.xacro, sensors_gazebo.xacro, macros/), rviz/, launch/display.launch.py
-│   ├── hexapod_control/       cerebro: kinematics.py, robot_model.py, gait.py, design_study.py (sin ROS,
+│   │                          gazebo.xacro, inertial.xacro, materials.xacro), rviz/, launch/display_launch.py
+│   ├── hexapod_control/       cerebro: kinematics.py, robot_model.py, gait.py, design_study.py, description.py (sin ROS,
 │   │                          con tests); gait_node.py, keyboard_teleop.py, joy_to_twist.py; test/
 │   └── hexapod_bringup/       launch/ (gazebo, bringup, microros_agent), config/ (controllers, gait,
 │                              joystick, gz_bridge, bringup.rviz), worlds/, test/
@@ -290,7 +290,7 @@ El detalle de cada etapa está en [`docs/plan/plan_ataque.pdf`](docs/plan/plan_a
 | **E4** — Marcha trípode y teclado | `gait.py`, `gait_node`, `keyboard_teleop` | R8 | ✅ |
 | **E5** — Sensores | IMU + cámara | R5, R7 | ✅ |
 | **E6** — micro-ROS | `joy_to_twist`, tópico `/hexapod/joystick`, firmware para ESP32 y ESP32-S3 compilado | R9 | ✅ software · ⏳ prueba con la placa |
-| **E7** — Integración y pruebas | `bringup.launch.py`, prueba de integración (8/8), prueba en un PC limpio | R10, R11, R14 | ✅ |
+| **E7** — Integración y pruebas | `bringup_launch.py`, prueba de integración (8/8), prueba en un PC limpio | R10, R11, R14 | ✅ |
 | **E8** — Estudio de dimensiones | Barrido de L1, L2, L3, R; gráficos; cotas ideales; verificación en Gazebo | aporte propio | ✅ |
 | **E9** — Documentación y entrega | Informe técnico ✅ (`docs/informe/`); presentación y `.zip` pendientes | R12–R14 | 🟡 |
 | **E10** — Guía de estudio | `docs/GUIA_DESDE_CERO.md`, `INICIO_RAPIDO.md`; instalación en un comando (`instalar.sh`) | R13 | ✅ |

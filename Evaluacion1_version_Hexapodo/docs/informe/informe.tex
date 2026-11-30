@@ -167,14 +167,14 @@ Estructura, cables, reguladores & 400~g + 100~g & hipótesis\\
 \textbf{\#} & \textbf{Requisito} & \textbf{Cómo se cumple} & \textbf{Estado}\\\midrule
 R1 & Paquete con sus directorios & 3 paquetes: \texttt{hexapod\_description}, \texttt{\_control}, \texttt{\_bringup} & \ok\\
 R2 & Robot articulado en URDF/xacro & Cuerpo hexagonal + macro de pata ×6 = 18 articulaciones & \ok\\
-R3 & Modelo en RViz & \texttt{display.launch.py} & \ok\\
+R3 & Modelo en RViz & \texttt{display\_launch.py} & \ok\\
 R4 & \texttt{joint\_state\_publisher} & 18 sliders & \ok\\
 R5 & Percepción en RViz (modelo, TF) & RobotModel, TF e imagen de la cámara & \ok\\
 R6 & Modelo en Gazebo & Base flotante; de pie 60~s a altura estable & \ok\\
 R7 & Al menos 2 sensores & IMU (100~Hz) y cámara (15~Hz) & \ok\\
 R8 & \texttt{ros2\_control} + teclado & Teclado → marcha → IK → 18 ángulos & \ok\\
 R9 & Control con micro-ROS & ESP32 + joystick → \texttt{/hexapod/joystick}; probado con el tópico simulado & \textcolor{Orange}{\bfseries placa}\\
-R10 & Todo con un launch & \texttt{bringup.launch.py} & \ok\\
+R10 & Todo con un launch & \texttt{bringup\_launch.py} & \ok\\
 R11 & Estructura de carpetas & Estándar ROS\,2 & \ok\\
 R12 & Presentación & Pendiente (E9) & \textcolor{Orange}{\bfseries E9}\\
 R13 & Tutorial & Este informe + guía desde cero + inicio rápido & \ok\\
@@ -296,7 +296,7 @@ lenta pero todo sigue sincronizado.
 
 \subsec{Arranque en un comando}
 
-\texttt{bringup.launch.py} levanta todo. Dentro, \texttt{gazebo.launch.py}
+\texttt{bringup\_launch.py} levanta todo. Dentro, \texttt{gazebo\_launch.py}
 usa eventos para respetar el orden: el robot tiene que existir antes de
 activar \path{joint_state_broadcaster}; este, antes que
 \path{legs_controller}; y este, antes que \texttt{gait\_node}. Con
@@ -318,15 +318,23 @@ se escribe una vez y se usa seis veces. Sin xacro el modelo serían unas
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash\ttfamily\small}p{5.2cm}Y@{}}
 \toprule
 \textbf{Archivo} & \textbf{Rol}\\\midrule
-\texttt{hexapod.urdf.xacro} & Arma el robot: incluye todo e instancia las 6 patas\\
+\texttt{hexapod.xacro} & Arma el robot: incluye todo e instancia las 6 patas\\
 \texttt{hexapod\_params.xacro} & \textbf{Única fuente de verdad}: todas las medidas y masas, con su origen\\
 \texttt{leg.xacro} & Macro de una pata: coxa, fémur, tibia y pie\\
 \texttt{body.xacro} & Cuerpo hexagonal y servos de las coxas\\
 components.xacro\newline sensors.xacro & Batería, Raspberry, PCA9685; IMU y cámara\\
-ros2\_control.xacro\newline gazebo.xacro\newline sensors\_gazebo.xacro & Interfaces de control, contacto de los pies y plugins de los sensores\\
+ros2\_control.xacro & Interfaces de control de las 18 articulaciones\\
+gazebo.xacro & Solo simulación: contacto de los pies, odometría, cámara e IMU\\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+El criterio para dividir es \textbf{un archivo por cada cosa que se busca o se
+cambia por separado}: las medidas, cada pieza, el control y lo que solo
+existe en Gazebo. Es la misma idea de separar \texttt{arm\_robot.gazebo} del
+brazo visto en clases, aplicada a un robot con 6 patas: la pata se escribe
+una vez, las medidas viven en un solo archivo y, para el robot real, solo se
+reemplaza la parte de simulación.
 
 \subsec{Cuerpo y patas}
 

@@ -36,7 +36,7 @@ pequeños que se comunican**.
 | **Mensaje** | El tipo de dato que viaja por un tópico | `geometry_msgs/Twist` = velocidad lineal y angular |
 | **Publicar / suscribirse** | Enviar a un tópico / recibir de él | `joy_to_twist` publica en `/hexapod/cmd_vel`; `gait_node` se suscribe |
 | **Parámetro** | Un valor de configuración de un nodo, se carga desde un YAML | `stand_height: 0.090` en `gait.yaml` |
-| **Launch** | Un archivo Python que arranca varios nodos juntos con sus parámetros | `bringup.launch.py` |
+| **Launch** | Un archivo Python que arranca varios nodos juntos con sus parámetros | `bringup_launch.py` |
 | **Paquete** | Carpeta con código, configuración y un `package.xml` que dice qué necesita | `hexapod_control` |
 | **TF** | El sistema que sabe dónde está cada pieza del robot respecto de las otras | dónde está el pie izquierdo delantero respecto del cuerpo |
 
@@ -128,19 +128,60 @@ normal. Sin xacro, el hexápodo serían ~1500 líneas de XML repetido 6 veces.
 ### Los archivos y su rol
 
 ```
-hexapod.urdf.xacro          ARMA EL ROBOT: incluye todo e instancia 6 patas
+hexapod.xacro          ARMA EL ROBOT: incluye todo e instancia 6 patas
  ├── hexapod_params.xacro   todas las medidas y masas (lo único que se edita)
  ├── materials.xacro        colores
- ├── macros/inertial.xacro  fórmulas de inercia (caja, cilindro)
+ ├── inertial.xacro         fórmulas de inercia (caja, cilindro)
  ├── body.xacro             cuerpo hexagonal + servos de las coxas
  ├── components.xacro       batería, Raspberry, 2 PCA9685
  ├── sensors.xacro          marcos de la IMU y la cámara
  ├── leg.xacro              macro de UNA pata (coxa, fémur, tibia, pie)
  ├── ros2_control.xacro     interfaces de control de las 18 articulaciones
- ├── gazebo.xacro           fricción de los pies y odometría de referencia
- └── sensors_gazebo.xacro   plugins que hacen medir a la cámara y la IMU
-leg_test.urdf.xacro         banco de prueba: una pata sola (E1)
+ └── gazebo.xacro           solo simulación: fricción, odometría, cámara e IMU
+leg_test.xacro         banco de prueba: una pata sola (E1)
 ```
+
+### Por qué varios archivos y no uno grande
+
+En clases el brazo (`arm_robot.xacro`) es un solo archivo, con lo de Gazebo
+aparte en `arm_robot.gazebo`. Para un brazo de 3 links está bien. El
+hexápodo tiene 6 patas, 18 articulaciones, 4 componentes y 2 sensores: en
+un solo archivo serían más de 600 líneas mezclando medidas, piezas y
+simulación.
+
+El criterio es el mismo que usó el profesor al separar `arm_robot.gazebo`,
+llevado un paso más allá: **un archivo por cada cosa que se busca o se
+cambia por separado**.
+
+| Pregunta | Archivo que se abre |
+|---|---|
+| ¿Cuánto mide o pesa algo? | `hexapod_params.xacro` |
+| ¿Cómo es una pieza? | `body`, `components`, `sensors` o `leg.xacro` |
+| ¿Cómo se manda cada articulación? | `ros2_control.xacro` |
+| ¿Qué hace solo Gazebo? | `gazebo.xacro` |
+
+Ventajas:
+
+- **Una sola fuente de las medidas.** Cambiar la tibia es cambiar una línea
+  de `hexapod_params.xacro`; los tests y el estudio de dimensiones leen el
+  mismo archivo.
+- **La pata se escribe una vez** (`leg.xacro`) y se usa 6 veces. Si se copiara
+  6 veces, un arreglo habría que hacerlo en 6 lugares.
+- **Robot y simulación separados.** Para el robot real se reemplaza
+  `gazebo.xacro` y el hardware de `ros2_control.xacro`; las piezas no cambian.
+- **Es la estructura habitual en ROS 2**: los robots de los paquetes
+  oficiales (por ejemplo los de `ros2_control_demos`) se describen igual,
+  con un archivo principal que incluye las partes.
+
+### Cómo se nombran los archivos
+
+- **`hexapod.xacro`**, no `hexapod.urdf.xacro`. Las dos formas existen en ROS
+  (la doble extensión indica "xacro que genera un URDF"), pero en clases se
+  usa `arm_robot.xacro` y así se lee más simple.
+- **Launch: `display_launch.py`**, igual que `gz_robot_world_launch.py` de
+  clases. `ros2 launch` acepta tanto `_launch.py` como `.launch.py`.
+- Archivos, funciones y variables en **minúscula con guion bajo**
+  (`hexapod_params.xacro`, `joy_to_twist.py`), como pide PEP 8 para Python.
 
 ### La macro de la pata (`leg.xacro`)
 
@@ -293,6 +334,7 @@ esa lógica con los tópicos.
 | `robot_model.py` | no | Lee del URDF dónde va cada pata; pasa puntos entre el marco del cuerpo y el de la pata |
 | `gait.py` | no | Marcha trípode: dónde debe estar cada pie en cada instante |
 | `design_study.py` | no | Estudio de dimensiones: torques, alcance, choques, estabilidad, empaque |
+| `description.py` | no* | Carga el URDF y las medidas de `hexapod_description` para tests, scripts y análisis (*solo busca la carpeta instalada del paquete) |
 | `gait_node.py` | sí | Nodo: postura suave, luego marcha. Junta todo lo anterior |
 | `keyboard_teleop.py` | sí | Nodo: teclado → velocidad |
 | `joy_to_twist.py` | sí | Nodo: joystick → velocidad |
@@ -408,7 +450,7 @@ simulación va más lenta pero todo sigue sincronizado.
 | Mensaje | `sensor_msgs/Imu`: orientación, velocidad angular, aceleración | `sensor_msgs/Image` + `CameraInfo` |
 | Frecuencia | 100 Hz | 15 Hz, 640 × 480 |
 | Modelo | ruido gaussiano (giroscopio 0,005 rad/s, acelerómetro 0,03 m/s²) | estenopeica, HFOV 66° → fx ≈ 493 px |
-| Archivos | `sensors.xacro` (dónde) + `sensors_gazebo.xacro` (qué mide) | ídem |
+| Archivos | `sensors.xacro` (dónde) + `gazebo.xacro` (qué mide) | ídem |
 
 Cada sensor tiene dos partes: un **link** (dónde está) y un bloque
 `<gazebo reference>` (qué mide y en qué tópico de Gazebo publica). El
@@ -439,13 +481,13 @@ joystick ─analógico─► ESP32 ─USB serial (XRCE-DDS)─► micro_ros_agen
 
 | Comando | Arranca | Para qué |
 |---|---|---|
-| `ros2 launch hexapod_description display.launch.py` | `robot_state_publisher`, sliders, RViz | ver el modelo y mover las 18 articulaciones a mano |
-| `… display.launch.py model:=leg_test` | ídem con una pata | estudiar una pata sola |
-| `ros2 launch hexapod_bringup gazebo.launch.py` | Gazebo, robot, controladores (en orden), `gait_node`, bridge, RViz | simulación sin joystick |
-| `ros2 launch hexapod_bringup bringup.launch.py` | todo lo anterior + `joy_to_twist` (+ agente con `use_microros:=true`) | **el comando principal** |
+| `ros2 launch hexapod_description display_launch.py` | `robot_state_publisher`, sliders, RViz | ver el modelo y mover las 18 articulaciones a mano |
+| `… display_launch.py model:=leg_test` | ídem con una pata | estudiar una pata sola |
+| `ros2 launch hexapod_bringup gazebo_launch.py` | Gazebo, robot, controladores (en orden), `gait_node`, bridge, RViz | simulación sin joystick |
+| `ros2 launch hexapod_bringup bringup_launch.py` | todo lo anterior + `joy_to_twist` (+ agente con `use_microros:=true`) | **el comando principal** |
 | `ros2 run hexapod_control keyboard_teleop` | el teclado (en otra terminal) | manejar con w/a/s/d/q/e |
 
-`gazebo.launch.py` usa **eventos** (`OnProcessExit`) para el orden: el robot
+`gazebo_launch.py` usa **eventos** (`OnProcessExit`) para el orden: el robot
 tiene que existir antes de activar `joint_state_broadcaster`, y este antes
 que `legs_controller`, y este antes que `gait_node`.
 
@@ -477,6 +519,7 @@ Gazebo y dicen CUMPLE / NO CUMPLE.
 | `medir_torque_tripode.py` | torque estático en 3 patas (para E8) |
 | `verificar_sensores.py` | D12–D13: frecuencias, focal, gravedad, giro de la IMU |
 | `probar_joystick.py` | D15: joystick simulado y gráfico del gradiente |
+| `comun.py` | no es una prueba: funciones que comparten los scripts (guiñada, tiempo, giro acumulado) |
 | `prueba_integracion.py` | E7: el sistema completo en 8 puntos (juntas, postura, sensores, joystick, teclado, seguridad) |
 | `prueba_en_limpio.sh` | E7: instala y prueba el último commit en un contenedor `ros:jazzy` vacío |
 
@@ -492,7 +535,7 @@ Gazebo y dicen CUMPLE / NO CUMPLE.
 | Caminar más rápido | bajar `period` en `gait.yaml` (y subir `v_max` en `joystick.yaml` y `V_MAX` del teclado; un test exige que calcen) | `colcon test` |
 | Joystick más sensible al centro | bajar `expo` en `joystick.yaml` | relanzar |
 | Invertir un eje del joystick | `axis_x_sign` / `axis_y_sign` = −1 | relanzar |
-| Ver una pata sola | `display.launch.py model:=leg_test` | — |
+| Ver una pata sola | `display_launch.py model:=leg_test` | — |
 
 Con `--symlink-install` (lo usa `instalar.sh`) los YAML y los .py se leen
 directo desde `src/`: basta relanzar. Si se agregan archivos nuevos, hay que

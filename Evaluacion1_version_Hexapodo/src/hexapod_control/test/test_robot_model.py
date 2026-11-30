@@ -15,13 +15,11 @@
 """Pruebas de robot_model: montaje de las patas y posturas de gait_node."""
 
 import math
-import os
 
-from ament_index_python.packages import get_package_share_directory
+from hexapod_control.description import load_urdf
 from hexapod_control.kinematics import fk
 from hexapod_control.robot_model import HexapodModel, LEG_NAMES
 import pytest
-import xacro
 
 # Postura de gait.yaml (E8): pie a 60 mm del fémur y 100 mm bajo la coxa;
 # recogida: 80 mm y 30 mm.
@@ -32,9 +30,7 @@ TUCK = (0.080, 0.030)
 @pytest.fixture(scope='module')
 def model():
     """Modelo leído del hexápodo completo."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod.urdf.xacro')
-    return HexapodModel(xacro.process_file(path).toxml())
+    return HexapodModel(load_urdf())
 
 
 def test_orden_de_patas_y_juntas(model):

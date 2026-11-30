@@ -26,9 +26,9 @@ Nodos:
     rviz2                      dibuja RobotModel y TF.
 
 Uso:
-    ros2 launch hexapod_description display.launch.py                  (hexápodo)
-    ros2 launch hexapod_description display.launch.py model:=leg_test  (una pata)
-    ros2 launch hexapod_description display.launch.py use_gui:=false
+    ros2 launch hexapod_description display_launch.py                  (hexápodo)
+    ros2 launch hexapod_description display_launch.py model:=leg_test  (una pata)
+    ros2 launch hexapod_description display_launch.py use_gui:=false
 """
 
 import os
@@ -50,8 +50,8 @@ def generate_launch_description():
     model = LaunchConfiguration('model')
     use_gui = LaunchConfiguration('use_gui')
 
-    # model:=leg_test → urdf/leg_test.urdf.xacro ; model:=hexapod → urdf/hexapod.urdf.xacro
-    xacro_file = PathJoinSubstitution([pkg_share, 'urdf', [model, '.urdf.xacro']])
+    # model:=leg_test → urdf/leg_test.xacro ; model:=hexapod → urdf/hexapod.xacro
+    xacro_file = PathJoinSubstitution([pkg_share, 'urdf', [model, '.xacro']])
 
     # El .xacro se procesa al lanzar: el resultado (URDF en texto) es el
     # parámetro robot_description de robot_state_publisher.

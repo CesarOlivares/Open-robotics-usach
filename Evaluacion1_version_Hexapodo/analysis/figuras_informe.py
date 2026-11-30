@@ -26,14 +26,13 @@ Uso: python3 analysis/figuras_informe.py   (con el workspace sourceado)
 
 import os
 
-from ament_index_python.packages import get_package_share_directory
+from hexapod_control.description import load_urdf
 from hexapod_control.gait import GaitParams, GROUP_A, TripodGait
 from hexapod_control.robot_model import HexapodModel, LEG_NAMES
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-import xacro  # noqa: E402
 
 IMG = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'img')
 ORANGE, GREY, GREEN = '#E58503', '#9EA3AB', '#2E7D32'
@@ -47,9 +46,7 @@ D11 = [('Adelante', 0.080, 0.073, 'm/s'), ('Atrás', 0.080, 0.073, 'm/s'),
 
 def fig_gait():
     """Fases de apoyo/vuelo de las 6 patas y la trayectoria de un pie."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod.urdf.xacro')
-    model = HexapodModel(xacro.process_file(path).toxml())
+    model = HexapodModel(load_urdf())
     l1 = model.legs[0].geom.coxa
     params = GaitParams(period=1.0, duty=0.6, max_accel=100.0, max_alpha=100.0)
     gait = TripodGait(LEG_NAMES, model.neutral_feet(l1 + 0.060, 0.100), params)
