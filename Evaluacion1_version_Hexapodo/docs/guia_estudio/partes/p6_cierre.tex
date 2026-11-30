@@ -1,0 +1,100 @@
+%======================================================== CIERRE
+\seccion{Límites, supuestos y lo que queda abierto}
+
+La marcha funciona en simulación y sobre suelo plano. Hay cosas que no hace y
+supuestos que conviene tener a la vista antes de llevarla al robot real.
+
+\subsec{Lo que la marcha no hace}
+
+\begin{itemize}
+  \item \textbf{Camina a ciegas.} La IMU y la cámara publican, pero ningún nodo
+  las usa: si el cuerpo se inclina, nadie lo corrige.
+  \item \textbf{Solo suelo plano.} Todos los pies apoyan a la misma altura
+  (\texttt{stand\_height}). Un escalón o una pendiente no se detectan.
+  \item \textbf{Sin realimentación.} \texttt{gait\_node} lee \texttt{/joint\_states}
+  solo para partir. Después publica sin mirar si los servos llegaron. Si una
+  articulación se atrasa, la marcha no lo sabe; eso explica parte del 8,9~\% de
+  velocidad que falta.
+  \item \textbf{El primer paso es asimétrico.} El grupo que parte apoyado empieza
+  desde la posición neutra y no desde $+\Delta/2$, así que su primer apoyo es más
+  largo (figura~\ref{fig:marcha}). Desde el segundo ciclo la marcha es simétrica.
+  \item \textbf{El joystick no se probó con la placa.} El firmware, el agente
+  micro-ROS y \texttt{joy\_to\_twist} están listos, pero la cadena completa queda
+  pendiente hasta tener la ESP32.
+\end{itemize}
+
+\subsec{Supuestos del modelo}
+
+Estos son los números que no salen de una medición ni de una hoja de datos. Si
+uno de ellos está mal, cambia el comportamiento de la simulación:
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{4.6cm}cY@{}}
+\toprule
+\textbf{Supuesto} & \textbf{Valor} & \textbf{Dónde} \\
+\midrule
+Ganancia del modo posición del plugin & 0,1 & \texttt{controllers.yaml}. El comentario del mismo archivo propone 0,5 \\
+Masas de los soportes de coxa, fémur y tibia & 8, 10, 15~g & \texttt{hexapod\_params.xacro}, \texttt{[hipótesis]} \\
+Masa de placas y cableado & 200 + 100~g & \texttt{hexapod\_params.xacro}, \texttt{[hipótesis]} \\
+Amortiguamiento y fricción de las juntas & 0,05 y 0,01 & \texttt{hexapod\_params.xacro}, solo Gazebo \\
+Fricción y rigidez del pie & $\mu = 1$, $k_p = 10^5$~N/m & \texttt{gazebo.xacro} \\
+Límites articulares & coxa $\pm45^\circ$, fémur $\pm90^\circ$ & \texttt{hexapod\_params.xacro}, \texttt{[provisorio]} \\
+Inclinación de la cámara & $\approx 10^\circ$ & \texttt{hexapod\_params.xacro}, \texttt{[hipótesis]} \\
+\bottomrule
+\end{tabularx}
+\caption{Valores supuestos del proyecto. Las etiquetas entre corchetes son las
+que usa \texttt{hexapod\_params.xacro} para marcar el origen de cada dato.}
+\end{table}
+
+\seccion{Glosario}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}Y@{}}
+\toprule
+Callback & Función que no llamas tú: la llama ROS cuando llega un mensaje o vence un temporizador \\
+Cinemática directa (FK) & De los ángulos de las articulaciones a la posición del pie \\
+Cinemática inversa (IK) & De la posición deseada del pie a los ángulos \\
+DDS & \emph{Data Distribution Service}, el estándar de comunicación bajo ROS\,2. Conecta publicadores y suscriptores sin broker \\
+Executor & El bucle dentro de \texttt{rclpy.spin} que espera eventos y ejecuta callbacks \\
+Factor de apoyo ($\beta$) & Fracción del ciclo que una pata pasa en el suelo \\
+Fase ($\phi$) & En qué parte del ciclo va una pata, de 0 a 1 \\
+GDL & Grados de libertad: cuántas articulaciones independientes tiene una cadena \\
+Marcha trípode & Dos grupos de tres patas que se alternan entre apoyo y vuelo \\
+Nodo & Programa con nombre dentro del grafo de ROS, con publicadores, suscriptores y temporizadores \\
+Polígono de apoyo & Figura que forman los pies apoyados; el centro de masa debe quedar dentro \\
+QoS & \emph{Quality of Service}: reglas de entrega de un topic (confiable o no, cuántos mensajes guardar) \\
+\texttt{use\_sim\_time} & Parámetro que hace que el nodo use el reloj de Gazebo (\texttt{/clock}) en vez del reloj del PC \\
+Vector de paso ($\Delta$) & Lo que recorre un pie, respecto del cuerpo, durante un apoyo \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\seccion{Referencias}
+
+Documentación oficial, enlazada a la página de cada tema (consultada el 30 de
+noviembre de 2026):
+
+\begin{itemize}
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Concepts/Basic/About-Topics.html}{Topics}
+  y \href{https://docs.ros.org/en/jazzy/Concepts/Basic/About-Nodes.html}{Nodes}.
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.html}{Writing a simple publisher and subscriber (Python)}.
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Creating-Your-First-ROS2-Package.html}{Creating a package}.
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Executors.html}{Executors}.
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Concepts/Basic/About-Discovery.html}{Discovery}
+  y \href{https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html}{Quality of Service settings}.
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Tf2.html}{tf2}.
+  \item ROS\,2 Jazzy, \href{https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Launch/Using-Event-Handlers.html}{Using event handlers} (launch).
+  \item \href{https://www.ros.org/reps/rep-0103.html}{REP-103}: unidades y convenciones de ejes.
+  \item \href{https://control.ros.org/jazzy/index.html}{ros2\_control},
+  \href{https://control.ros.org/jazzy/doc/ros2_controllers/position_controllers/doc/userdoc.html}{position\_controllers}
+  y \href{https://control.ros.org/jazzy/doc/gz_ros2_control/doc/index.html}{gz\_ros2\_control}.
+  \item \href{https://micro.ros.org/}{micro-ROS}, página del proyecto.
+  \item Wikipedia, \href{https://en.wikipedia.org/wiki/Hexapod_(robotics)}{Hexapod (robotics)} (marchas) y \href{https://en.wikipedia.org/wiki/Support_polygon}{Support polygon} (estabilidad estática).
+  \item \href{https://en.wikipedia.org/wiki/Law_of_cosines}{Ley de cosenos}.
+\end{itemize}
+
+Dentro del repositorio: \texttt{docs/GUIA\_DESDE\_CERO.md} (panorama del
+proyecto), \texttt{docs/informe/informe.pdf} (informe técnico con el estudio de
+dimensiones) y \texttt{docs/joystick\_esp32.md} (conexiones del joystick).
