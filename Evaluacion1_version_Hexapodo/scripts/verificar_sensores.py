@@ -31,6 +31,7 @@ Uso (con la simulación corriendo):
 import math
 import os
 
+from comun import ALTURA_DE_PIE_MIN, stamp, wrap_angle, yaw_of
 from geometry_msgs.msg import Twist
 import matplotlib
 matplotlib.use('Agg')
@@ -44,16 +45,6 @@ from sensor_msgs.msg import CameraInfo, Image, Imu  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'docs', 'img',
                    'camara_frontal.png')
-
-
-def stamp(msg):
-    """Tiempo del encabezado en segundos."""
-    return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
-
-
-def yaw_of(q):
-    """Guiñada de un cuaternión."""
-    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
 def tilt_of(q):
@@ -106,7 +97,7 @@ def main():
     rclpy.init()
     n = Verificador()
     n.get_logger().info('esperando que el robot esté de pie...')
-    while n.odom is None or n.odom.pose.pose.position.z < 0.095:
+    while n.odom is None or n.odom.pose.pose.position.z < ALTURA_DE_PIE_MIN:
         rclpy.spin_once(n, timeout_sec=0.1)
     n.run(2.0)
     for v in n.msgs.values():
@@ -151,8 +142,7 @@ def main():
     imu = n.msgs['imu'][imu_start:]
     yaw_imu = np.unwrap([yaw_of(m.orientation) for m in imu])
     gz = np.mean([m.angular_velocity.z for m in imu])
-    d_odom = math.atan2(math.sin(yaw_of(n.odom.pose.pose.orientation) - yaw_odom0),
-                        math.cos(yaw_of(n.odom.pose.pose.orientation) - yaw_odom0))
+    d_odom = wrap_angle(yaw_of(n.odom.pose.pose.orientation) - yaw_odom0)
     d_imu = yaw_imu[-1] - yaw_imu[0]
     print(f'Giro 5 s:   odometría {math.degrees(d_odom):6.1f}°   IMU orientación '
           f'{math.degrees(d_imu):6.1f}°   giroscopio z medio {gz:+.3f} rad/s '

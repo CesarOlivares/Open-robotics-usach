@@ -503,7 +503,7 @@ D4 & Pata en RViz coincide con FK & Captura: pose de sliders y posición del pie
   \item \texttt{components.xacro}: Raspberry, 2 PCA9685 y batería (abajo, para bajar el centro de masa) como cajas con su masa.
   \item Cada servo como caja de 55 g en su posición real dentro de la pata.
   \item \texttt{sensors.xacro}: \texttt{imu\_link} al centro y \texttt{camera\_link} + \texttt{camera\_optical\_link} en la cara frontal.
-  \item \texttt{display.launch.py} y \texttt{display.rviz} con RobotModel y TF.
+  \item \texttt{display\_launch.py} y \texttt{display.rviz} con RobotModel y TF.
 \end{enumerate}
 
 \subsubsection{Entregables}
@@ -539,7 +539,7 @@ D7 & Masa total del modelo $\approx$ masa estimada & Suma de masas del URDF $= 1
 \subsubsection{Tareas}
 \begin{enumerate}[label=T\arabic*]
   \item \texttt{ros2\_control.xacro} y \texttt{controllers.yaml} con \texttt{joint\_state\_broadcaster} y \texttt{legs\_controller} (18 articulaciones).
-  \item \texttt{gazebo.launch.py}: mundo plano, \emph{spawn} sobre el suelo y carga de controladores.
+  \item \texttt{gazebo\_launch.py}: mundo plano, \emph{spawn} sobre el suelo y carga de controladores.
   \item Nodo o rutina de postura: interpolar desde las patas recogidas hasta la postura de pie en 2--3 s.
   \item Ajustar fricción, contacto y paso de física hasta que se sostenga.
 \end{enumerate}
@@ -660,7 +660,7 @@ D17 & \emph{Con la ESP32:} joystick real mueve al robot & Video: nodo de la ESP3
 
 \subsubsection{Tareas}
 \begin{enumerate}[label=T\arabic*]
-  \item \texttt{bringup.launch.py}, que levanta todo. Argumentos: \texttt{use\_rviz}, \texttt{use\_microros}, \texttt{serial\_port}, \texttt{world}.
+  \item \texttt{bringup\_launch.py}, que levanta todo. Argumentos: \texttt{use\_rviz}, \texttt{use\_microros}, \texttt{serial\_port}, \texttt{world}.
   \item Test de consistencia: el URDF, \texttt{controllers.yaml} y \texttt{gz\_bridge.yaml} usan los mismos nombres de articulaciones y tópicos. Más los linters de ROS\,2.
   \item Prueba en limpio: instalar desde cero en un contenedor \texttt{ros:jazzy} siguiendo solo el README. \emph{Se recorta si falta tiempo.}
 \end{enumerate}
@@ -668,7 +668,7 @@ D17 & \emph{Con la ESP32:} joystick real mueve al robot & Video: nodo de la ESP3
 \subsubsection{Entregables}
 \begin{tabularx}{\linewidth}{@{}l Y Y@{}}
 \toprule \textbf{} & \textbf{Entregable} & \textbf{Evidencia}\\ \midrule
-D18 & Un comando levanta todo & \texttt{ros2 launch hexapod\_bringup bringup.launch.py}\\
+D18 & Un comando levanta todo & \texttt{ros2 launch hexapod\_bringup bringup\_launch.py}\\
 D19 & Tests pasan & \texttt{colcon test-result}: 0 fallas\\
 \bottomrule
 \end{tabularx}

@@ -19,8 +19,9 @@ Grupos que se alternan (siempre hay un triángulo de 3 patas en el suelo):
     A = lf, rm, lr   (fase 0)
     B = rf, lm, rr   (desfasado medio ciclo)
 
-Cada pata tiene una fase φ ∈ [0, 1) que avanza dt/T por paso. Con fracción
-de apoyo β = 0,5:
+Cada pata tiene una fase φ ∈ [0, 1) que avanza dt/T por paso. β es la
+fracción del ciclo en apoyo (0,6: en cada cambio de grupo las 6 patas apoyan
+un instante, ver gait.yaml):
     apoyo (φ < β)   el pie está en el suelo y se mueve respecto del cuerpo
                     al revés de cómo se mueve el cuerpo: −(v + ω ẑ × p)·dt.
                     Eso empuja al robot.
@@ -48,6 +49,7 @@ import math
 
 GROUP_A = ('lf', 'rm', 'lr')
 GROUP_B = ('rf', 'lm', 'rr')
+EPS_SPEED = 1e-6   # bajo esto una velocidad cuenta como 0
 
 
 @dataclass
@@ -55,7 +57,7 @@ class GaitParams:
     """Parámetros de la marcha."""
 
     period: float = 1.0        # T: duración de un ciclo completo [s]
-    duty: float = 0.5          # β: fracción del ciclo en apoyo
+    duty: float = 0.6          # β: fracción del ciclo en apoyo
     step_height: float = 0.03  # h: altura del arco de vuelo [m]
     max_step: float = 0.06     # |Δ| máximo en cualquier pata [m] (alcance)
     home_tol: float = 1e-4     # [m] un pie a menos de esto está "en casa"
@@ -140,41 +142,57 @@ class TripodGait:
         p = self.params
         v, wz, _ = limit_command(p, v, wz, self.homes)
         v, wz = self._ramp(dt, v, wz)
-        moving = abs(v[0]) > 1e-6 or abs(v[1]) > 1e-6 or abs(wz) > 1e-6
-        if not moving and not self.walking:
+        if not self._keep_walking(v, wz):
             return [tuple(f) for f in self.feet]
-        if not moving and self.at_home():
-            self.walking = False
-            return [tuple(f) for f in self.feet]
-        self.walking = True
 
         was_stance = [self.in_stance(i) for i in range(len(self.names))]
         self.phase = (self.phase + dt / p.period) % 1.0
 
         for i, home in enumerate(self.homes):
-            foot = self.feet[i]
             d = step_vector(p, v, wz, home)
             target = (home[0] + d[0] / 2, home[1] + d[1] / 2, home[2])
-            if self.in_stance(i):
-                if not was_stance[i]:
-                    # Aterriza en su destino y ya avanza lo que lleva de apoyo
-                    # (la fase cruzó β entre dos pasos de tiempo).
-                    self.feet[i] = foot = list(target)
-                    self._stance_move(foot, v, wz, self.leg_phase(i) * p.period)
-                    continue
-                # El cuerpo se mueve v + ω ẑ × p; el pie apoyado, al revés.
-                self._stance_move(foot, v, wz, dt)
+            if self.in_stance(i) and not was_stance[i]:
+                self._land(i, target, v, wz)
+            elif self.in_stance(i):
+                self._stance_move(self.feet[i], v, wz, dt)
             else:
                 if was_stance[i]:
-                    # Despega: se registra dónde habría terminado el apoyo justo
-                    # en φ = β, no en el paso de tiempo anterior.
-                    prev = (self.leg_phase(i) - dt / p.period) % 1.0
-                    lo = list(foot)
-                    self._stance_move(lo, v, wz, (p.duty - prev) * p.period)
-                    self.liftoff[i] = lo
-                u = (self.leg_phase(i) - p.duty) / (1.0 - p.duty)
-                lo = self.liftoff[i]
-                foot[0] = lo[0] + u * (target[0] - lo[0])
-                foot[1] = lo[1] + u * (target[1] - lo[1])
-                foot[2] = home[2] + p.step_height * math.sin(math.pi * u)
+                    self._lift_off(i, v, wz, dt)
+                self._swing(i, home, target)
         return [tuple(f) for f in self.feet]
+
+    def _keep_walking(self, v, wz):
+        """Decide si la marcha sigue: hay velocidad, o faltan pies por volver a casa."""
+        moving = abs(v[0]) > EPS_SPEED or abs(v[1]) > EPS_SPEED or abs(wz) > EPS_SPEED
+        if not moving and (not self.walking or self.at_home()):
+            self.walking = False
+            return False
+        self.walking = True
+        return True
+
+    def _land(self, i, target, v, wz):
+        """
+        El pie i aterriza en su destino y avanza lo que ya lleva de apoyo.
+
+        La fase cruzó β entre dos pasos de tiempo, así que una parte del paso
+        ya debería haberse hecho apoyado.
+        """
+        self.feet[i] = list(target)
+        self._stance_move(self.feet[i], v, wz, self.leg_phase(i) * self.params.period)
+
+    def _lift_off(self, i, v, wz, dt):
+        """Registra dónde despega el pie i: donde habría terminado el apoyo justo en φ = β."""
+        p = self.params
+        prev_phase = (self.leg_phase(i) - dt / p.period) % 1.0
+        lift = list(self.feet[i])
+        self._stance_move(lift, v, wz, (p.duty - prev_phase) * p.period)
+        self.liftoff[i] = lift
+
+    def _swing(self, i, home, target):
+        """Pie i en el aire: recta del despegue al destino más un arco de altura h."""
+        p = self.params
+        u = (self.leg_phase(i) - p.duty) / (1.0 - p.duty)   # 0 al despegar, 1 al aterrizar
+        lift, foot = self.liftoff[i], self.feet[i]
+        foot[0] = lift[0] + u * (target[0] - lift[0])
+        foot[1] = lift[1] + u * (target[1] - lift[1])
+        foot[2] = home[2] + p.step_height * math.sin(math.pi * u)

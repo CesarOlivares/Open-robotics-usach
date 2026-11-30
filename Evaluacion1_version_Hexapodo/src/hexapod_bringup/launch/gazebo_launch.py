@@ -27,8 +27,8 @@ Secuencia:
     7. RViz muestra el modelo con marco fijo odom.
 
 Uso:
-    ros2 launch hexapod_bringup gazebo.launch.py
-    ros2 launch hexapod_bringup gazebo.launch.py use_rviz:=false headless:=true
+    ros2 launch hexapod_bringup gazebo_launch.py
+    ros2 launch hexapod_bringup gazebo_launch.py use_rviz:=false headless:=true
 """
 
 import os
@@ -55,7 +55,7 @@ def generate_launch_description():
     description_share = get_package_share_directory('hexapod_description')
     bringup_share = get_package_share_directory('hexapod_bringup')
 
-    xacro_file = os.path.join(description_share, 'urdf', 'hexapod.urdf.xacro')
+    xacro_file = os.path.join(description_share, 'urdf', 'hexapod.xacro')
     controllers_file = os.path.join(bringup_share, 'config', 'controllers.yaml')
     gait_file = os.path.join(bringup_share, 'config', 'gait.yaml')
     bridge_file = os.path.join(bringup_share, 'config', 'gz_bridge.yaml')

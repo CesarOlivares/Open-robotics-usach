@@ -15,28 +15,13 @@
 """Pruebas del estudio de dimensiones (E8)."""
 
 import math
-import os
-import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
-from hexapod_control.design_study import (Components, Design, evaluate, foot_load,
-                                          hexagon_contains, joint_torques,
-                                          min_body_radius, min_coxa_length,
-                                          torque_safety)
+from hexapod_control.description import load_params
+from hexapod_control.design_study import (CLEARANCE, Components, Design, evaluate,
+                                          FEMUR_TORQUE, foot_load, hexagon_contains,
+                                          joint_torques, min_body_radius,
+                                          min_coxa_length, torque_safety)
 import pytest
-
-
-def read_params():
-    """Valores numéricos de hexapod_params.xacro."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod_params.xacro')
-    out = {}
-    for prop in ET.parse(path).getroot():
-        try:
-            out[prop.get('name')] = float(prop.get('value'))
-        except (TypeError, ValueError):
-            pass
-    return out
 
 
 def test_modelo_de_torque_igual_a_gazebo():
@@ -67,13 +52,13 @@ def test_empaque():
 def test_diseno_de_partida_no_cumple():
     """El diseño de E0–E7 pasa el torque de diseño del fémur y le falta altura libre."""
     r = evaluate(Design(0.045, 0.080, 0.120, 0.100, 0.070, 0.090))
-    assert not r['torque fémur [N·m]'][2]
-    assert not r['altura libre [m]'][2]
+    assert not r[FEMUR_TORQUE][2]
+    assert not r[CLEARANCE][2]
 
 
 def test_modelo_actual_cumple_todo():
     """Las medidas de hexapod_params.xacro y la postura de gait.yaml cumplen todo."""
-    p = read_params()
+    p = load_params()
     d = Design(p['coxa_length'], p['femur_length'], p['tibia_length'], p['body_radius'],
                0.060, 0.100)
     r = evaluate(d)

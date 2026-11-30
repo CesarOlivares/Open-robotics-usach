@@ -43,6 +43,16 @@ import math
 from hexapod_control.kinematics import ik, LegGeometry, UnreachableError
 
 G = 9.81
+EPS = 1e-9   # tolerancia numérica al comparar con un mínimo
+UNREACHABLE = -1.0   # margen que se informa si algún punto del paso no tiene IK
+
+# Restricciones que otras funciones leen del resultado de evaluate()
+REACH = 'alcance [m]'
+JOINT_MARGIN = 'margen a los topes [rad]'
+KNEE_ABOVE_FEMUR = 'rodilla sobre el fémur [m]'
+FEMUR_TORQUE = 'torque fémur [N·m]'
+TIBIA_TORQUE = 'torque tibia [N·m]'
+CLEARANCE = 'altura libre [m]'
 
 
 @dataclass(frozen=True)
@@ -132,7 +142,7 @@ def hexagon_contains(apothem, x, y):
     """Indica si (x, y) cae dentro del hexágono (lado plano al frente) de apotema dada."""
     for k in range(6):
         a = math.radians(60 * k)
-        if x * math.cos(a) + y * math.sin(a) > apothem + 1e-12:
+        if x * math.cos(a) + y * math.sin(a) > apothem + EPS:
             return False
     return True
 
@@ -225,7 +235,7 @@ def stride_points(design, req, n=16):
         a = 2 * math.pi * k / n
         dx, dy = req.stride / 2 * math.cos(a), req.stride / 2 * math.sin(a)
         pts.append(('apoyo', (home + dx, dy, -design.H)))
-        pts.append(('vuelo', (home + dx, dy, -design.H + req.swing_height * 0.5)))
+        pts.append(('vuelo', (home + dx, dy, -design.H + req.swing_height / 2)))
     pts.append(('vuelo', (home, 0.0, -design.H + req.swing_height)))
     return pts
 
@@ -237,15 +247,22 @@ def evaluate(design, comp=Components(), req=Requirements()):
     Devuelve dict nombre → (valor, mínimo exigido, cumple), y 'feasible'.
     Un margen se expresa en la unidad natural de cada criterio.
     """
-    res = {}
-    tau_d = req.design_torque(comp)
-    geom = design.geometry(req)
-    lim = geom.limits()
+    res, reach_ok = _check_stride(design, req)
+    res.update(_check_torques(design, comp, req, reach_ok))
+    res.update(_check_footprint(design, comp, req))
+    res.update(_check_packaging(design, comp))
+    res['feasible'] = all(ok for _, _, ok in res.values())
+    return res
 
-    # Alcance y límites, en todos los puntos del paso
-    worst_limit = math.inf
-    worst_reach = math.inf
-    knee_low = math.inf
+
+def _check_stride(design, req):
+    """
+    Alcance, topes articulares y altura de la rodilla en todos los puntos del paso.
+
+    Devuelve las restricciones y si todos los puntos tienen solución de IK.
+    """
+    geom = design.geometry(req)
+    worst_limit = worst_reach = knee_low = math.inf
     reach_ok = True
     for phase, p in stride_points(design, req):
         rho = math.hypot(p[0], p[1]) - design.L1
@@ -256,64 +273,72 @@ def evaluate(design, comp=Components(), req=Requirements()):
         except UnreachableError:
             reach_ok = False
             continue
-        for a, (lo, hi) in zip(ang, lim):
+        for a, (lo, hi) in zip(ang, geom.limits()):
             worst_limit = min(worst_limit, a - lo, hi - a)
         if phase == 'apoyo':
             knee_low = min(knee_low, design.L2 * math.sin(ang[1]))
-    res['alcance [m]'] = (worst_reach if reach_ok else -1.0, 0.0,
-                          reach_ok and worst_reach >= 0)
-    res['margen a los topes [rad]'] = (worst_limit, req.limit_margin,
-                                       reach_ok and worst_limit >= req.limit_margin)
-    # Postura de araña: la rodilla sobre el eje del fémur en todo el apoyo, así
-    # su servo no roza el suelo y la tibia trabaja casi vertical.
-    res['rodilla sobre el fémur [m]'] = (knee_low if reach_ok else -1.0, 0.0,
-                                         reach_ok and knee_low >= 0.0)
+    if not reach_ok:
+        worst_reach = knee_low = UNREACHABLE
+    checks = {
+        REACH: (worst_reach, 0.0, reach_ok and worst_reach >= 0),
+        JOINT_MARGIN: (worst_limit, req.limit_margin,
+                       reach_ok and worst_limit >= req.limit_margin),
+        # Postura de araña: la rodilla sobre el eje del fémur en todo el apoyo,
+        # así su servo no roza el suelo y la tibia trabaja casi vertical.
+        KNEE_ABOVE_FEMUR: (knee_low, 0.0, reach_ok and knee_low >= 0.0),
+    }
+    return checks, reach_ok
 
-    # Torques en el peor punto del apoyo (extremos interior y exterior)
+
+def _check_torques(design, comp, req, reach_ok):
+    """Torques de fémur y tibia en los extremos interior y exterior del apoyo."""
+    tau_d = req.design_torque(comp)
     tf = tt = 0.0
     if reach_ok:
         for rho in (design.d - req.stride / 2, design.d + req.stride / 2):
             f, t = joint_torques(design, rho, -design.H, comp)
             tf, tt = max(tf, f), max(tt, t)
-    res['torque fémur [N·m]'] = (tf, tau_d, reach_ok and tf <= tau_d)
-    res['torque tibia [N·m]'] = (tt, tau_d, reach_ok and tt <= tau_d)
+    return {
+        FEMUR_TORQUE: (tf, tau_d, reach_ok and tf <= tau_d),
+        TIBIA_TORQUE: (tt, tau_d, reach_ok and tt <= tau_d),
+    }
 
-    # Altura libre: cara inferior de la batería sobre el suelo
+
+def _check_footprint(design, comp, req):
+    """Altura libre, estabilidad y distancias entre pies y entre servos vecinos."""
     clear = design.H + comp.foot_radius - comp.battery_below_base
-    res['altura libre [m]'] = (clear, req.clearance, clear >= req.clearance - 1e-9)
-
-    # Estabilidad estática: distancia del centro de masa al borde del trípode
-    # (triángulo equilátero de radio r_f, desplazado S/2 en la peor dirección)
+    # Radio de los pies; el trípode es un triángulo equilátero de ese radio
+    # y en el peor caso el centro de masa se corre S/2 hacia un borde.
     rf = design.R + design.L1 + design.d
     stab = rf / 2 - req.stride / 2
-    res['estabilidad [m]'] = (stab, req.stability_min, stab >= req.stability_min)
-
-    # Pies vecinos (a 60°): en el peor caso se acercan S
-    gap = rf - req.stride
-    res['pies vecinos [m]'] = (gap, req.feet_gap_min, gap >= req.feet_gap_min)
-
-    # Servos de fémur vecinos: centros a R + L1, cada coxa gira hacia el otro
+    gap = rf - req.stride   # pies vecinos (a 60°): en el peor caso se acercan S
+    # Servos de fémur vecinos: centros a R + L1, cada coxa gira hacia el otro.
     alpha = math.atan2(req.stride / 2, design.L1 + design.d)
     chord = 2 * (design.R + design.L1) * math.sin(math.radians(30) - alpha)
     sgap = chord - comp.servo_z
-    res['servos vecinos [m]'] = (sgap, req.servo_gap_min, sgap >= req.servo_gap_min)
+    return {
+        CLEARANCE: (clear, req.clearance, clear >= req.clearance - EPS),
+        'estabilidad [m]': (stab, req.stability_min, stab >= req.stability_min),
+        'pies vecinos [m]': (gap, req.feet_gap_min, gap >= req.feet_gap_min),
+        'servos vecinos [m]': (sgap, req.servo_gap_min, sgap >= req.servo_gap_min),
+    }
 
-    # Empaque del cuerpo
+
+def _check_packaging(design, comp):
+    """Batería y electrónica caben en el cuerpo, y L1, L2 caben los servos."""
     pk = packaging(design.R, comp)
-    res['batería cabe [m]'] = (pk['battery'], 0.0, pk['battery'] >= 0)
-    res['electrónica cabe [m]'] = (pk['electronics'], 0.0, pk['electronics'] >= 0)
-    l1_min = min_coxa_length(comp)
-    res['L1 ≥ servo [m]'] = (design.L1 - l1_min, 0.0, design.L1 >= l1_min - 1e-9)
-    l2_min = min_femur_length(comp)
-    res['L2 ≥ 2 servos [m]'] = (design.L2 - l2_min, 0.0, design.L2 >= l2_min - 1e-9)
-
-    res['feasible'] = all(v[2] for k, v in res.items())
-    return res
+    l1_min, l2_min = min_coxa_length(comp), min_femur_length(comp)
+    return {
+        'batería cabe [m]': (pk['battery'], 0.0, pk['battery'] >= 0),
+        'electrónica cabe [m]': (pk['electronics'], 0.0, pk['electronics'] >= 0),
+        'L1 ≥ servo [m]': (design.L1 - l1_min, 0.0, design.L1 >= l1_min - EPS),
+        'L2 ≥ 2 servos [m]': (design.L2 - l2_min, 0.0, design.L2 >= l2_min - EPS),
+    }
 
 
 def torque_safety(res, comp=Components()):
     """Factor de seguridad real del peor servo (bloqueo / torque)."""
-    worst = max(res['torque fémur [N·m]'][0], res['torque tibia [N·m]'][0])
+    worst = max(res[FEMUR_TORQUE][0], res[TIBIA_TORQUE][0])
     return comp.servo_stall / worst if worst > 0 else math.inf
 
 
@@ -351,9 +376,9 @@ def robustness(res, req=Requirements()):
     1 significa que el diseño soporta un error de 10 mm (o 0,1 rad) en su
     criterio más ajustado antes de dejar de cumplir.
     """
-    return min(res['alcance [m]'][0] / TOL_LENGTH,
-               res['rodilla sobre el fémur [m]'][0] / TOL_LENGTH,
-               (res['margen a los topes [rad]'][0] - req.limit_margin) / TOL_ANGLE)
+    return min(res[REACH][0] / TOL_LENGTH,
+               res[KNEE_ABOVE_FEMUR][0] / TOL_LENGTH,
+               (res[JOINT_MARGIN][0] - req.limit_margin) / TOL_ANGLE)
 
 
 def choose(sweep, comp=Components(), req=Requirements()):

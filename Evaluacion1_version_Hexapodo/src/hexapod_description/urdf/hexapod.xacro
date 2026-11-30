@@ -9,16 +9,21 @@
      ├─ imu_link, camera_link ─ camera_optical_link
      └─ 6 × { coxa_servo_link, coxa ─ fémur ─ tibia ─ pie }   (18 articulaciones)
 
-  Además: ros2_control.xacro (interfaces para Gazebo), gazebo.xacro
-  (contacto de los pies y odometría de referencia) y sensors_gazebo.xacro
-  (plugins de la cámara y la IMU).
+  Archivos (un archivo por cosa que se busca o se cambia por separado):
+    hexapod_params.xacro   todas las medidas y masas: lo único que se edita
+                           para cambiar el robot
+    materials.xacro, inertial.xacro   colores y fórmulas de inercia
+    body.xacro, components.xacro, sensors.xacro, leg.xacro
+                           las piezas: cuerpo, electrónica, sensores, pata
+    ros2_control.xacro     cómo se mandan las 18 articulaciones
+    gazebo.xacro           lo que solo existe en la simulación
 
   Patas, en los vértices del hexágono (ángulo desde +x, antihorario):
        lf  +30°   (izquierda adelante)     rf  −30°   (derecha adelante)
        lm  +90°   (izquierda medio)        rm  −90°   (derecha medio)
        lr +150°   (izquierda atrás)        rr −150°   (derecha atrás)
 
-  Ver:  ros2 launch hexapod_description display.launch.py
+  Ver:  ros2 launch hexapod_description display_launch.py
 -->
 <robot name="hexapod" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
@@ -27,14 +32,13 @@
 
   <xacro:include filename="$(find hexapod_description)/urdf/hexapod_params.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/materials.xacro"/>
-  <xacro:include filename="$(find hexapod_description)/urdf/macros/inertial.xacro"/>
+  <xacro:include filename="$(find hexapod_description)/urdf/inertial.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/body.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/components.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/sensors.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/leg.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/ros2_control.xacro"/>
   <xacro:include filename="$(find hexapod_description)/urdf/gazebo.xacro"/>
-  <xacro:include filename="$(find hexapod_description)/urdf/sensors_gazebo.xacro"/>
 
   <xacro:hexapod_body/>
   <xacro:hexapod_components/>
@@ -56,6 +60,5 @@
 
   <xacro:hexapod_ros2_control controllers_file="$(arg controllers_file)"/>
   <xacro:hexapod_gazebo/>
-  <xacro:hexapod_sensors_gazebo/>
 
 </robot>

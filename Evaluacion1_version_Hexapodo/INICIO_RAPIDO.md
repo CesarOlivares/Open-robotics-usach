@@ -24,13 +24,13 @@ source install/setup.bash
 
 | Quiero… | Comando |
 |---|---|
-| **Simulación completa** (Gazebo + RViz + marcha + joystick) | `ros2 launch hexapod_bringup bringup.launch.py` |
+| **Simulación completa** (Gazebo + RViz + marcha + joystick) | `ros2 launch hexapod_bringup bringup_launch.py` |
 | Manejar con el teclado (otra terminal) | `ros2 run hexapod_control keyboard_teleop` |
-| Ver solo el modelo con 18 sliders | `ros2 launch hexapod_description display.launch.py` |
-| Ver una pata sola | `ros2 launch hexapod_description display.launch.py model:=leg_test` |
+| Ver solo el modelo con 18 sliders | `ros2 launch hexapod_description display_launch.py` |
+| Ver una pata sola | `ros2 launch hexapod_description display_launch.py model:=leg_test` |
 | Joystick sin placa (simulado) | `ros2 topic pub -r 20 /hexapod/joystick sensor_msgs/msg/Joy "{axes: [0.0, 0.6], buttons: [0]}"` |
-| Joystick con la ESP32 | `ros2 launch hexapod_bringup bringup.launch.py use_microros:=true serial_port:=/dev/ttyUSB0 agent:=docker` |
-| Sin ventanas (PC lento / servidor) | `ros2 launch hexapod_bringup bringup.launch.py use_rviz:=false headless:=true` |
+| Joystick con la ESP32 | `ros2 launch hexapod_bringup bringup_launch.py use_microros:=true serial_port:=/dev/ttyUSB0 agent:=docker` |
+| Sin ventanas (PC lento / servidor) | `ros2 launch hexapod_bringup bringup_launch.py use_rviz:=false headless:=true` |
 
 **Teclado:** `w`/`s` adelante/atrás · `a`/`d` lateral · `q`/`e` girar ·
 espacio frena. Cada pulsación suma 2 cm/s (o 0,1 rad/s).
@@ -43,7 +43,7 @@ solo. Después ya obedece al teclado o al joystick.
 
 ## 3. Comprobar que todo funciona
 
-**Todo de una vez** (con `bringup.launch.py` corriendo, ~1 min): recorre la
+**Todo de una vez** (con `bringup_launch.py` corriendo, ~1 min): recorre la
 cadena completa y dice CUMPLE / NO CUMPLE en 8 puntos.
 
 ```bash
@@ -56,7 +56,7 @@ Pruebas por separado, con la simulación corriendo, en otra terminal:
 python3 scripts/medir_postura.py --segundos 60    # de pie y estable
 python3 scripts/medir_marcha.py                   # velocidad real vs pedida
 python3 scripts/verificar_sensores.py             # IMU y cámara
-python3 scripts/probar_joystick.py                # joystick simulado (usar bringup.launch.py)
+python3 scripts/probar_joystick.py                # joystick simulado (usar bringup_launch.py)
 ```
 
 Tests sin simulación: `colcon test && colcon test-result --verbose`.

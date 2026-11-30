@@ -15,7 +15,7 @@
 """
 Revisión del hexápodo completo (evidencias D5–D7 del plan).
 
-Se procesa urdf/hexapod.urdf.xacro y se comprueba:
+Se procesa urdf/hexapod.xacro y se comprueba:
     - 18 articulaciones revolutas (3 por pata) y las 6 patas en sus vértices;
     - masa total = la estimada en el plan (1,87 ± 0,05 kg);
     - centro de masa en el centro del cuerpo (el layout está equilibrado);
@@ -23,32 +23,15 @@ Se procesa urdf/hexapod.urdf.xacro y se comprueba:
 """
 
 import math
-import os
 import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
+from hexapod_control.description import load_params, load_urdf
 from hexapod_control.kinematics import fk, leg_geometry_from_urdf
 import numpy as np
 import pytest
-import xacro
 
 LEGS = {'lf': 30, 'lm': 90, 'lr': 150, 'rf': -30, 'rm': -90, 'rr': -150}
-
-
-def read_params():
-    """Valores numéricos de hexapod_params.xacro (la fuente de verdad)."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod_params.xacro')
-    out = {}
-    for prop in ET.parse(path).getroot():
-        try:
-            out[prop.get('name')] = float(prop.get('value'))
-        except (TypeError, ValueError):
-            pass
-    return out
-
-
-PARAMS = read_params()
+PARAMS = load_params()
 BODY_RADIUS = PARAMS['body_radius']
 LENGTHS = (PARAMS['coxa_length'], PARAMS['femur_length'], PARAMS['tibia_length'])
 
@@ -56,9 +39,7 @@ LENGTHS = (PARAMS['coxa_length'], PARAMS['femur_length'], PARAMS['tibia_length']
 @pytest.fixture(scope='module')
 def root():
     """Árbol XML del hexápodo, ya procesado por xacro."""
-    path = os.path.join(get_package_share_directory('hexapod_description'),
-                        'urdf', 'hexapod.urdf.xacro')
-    return ET.fromstring(xacro.process_file(path).toxml())
+    return ET.fromstring(load_urdf())
 
 
 def rot_rpy(r, p, y):

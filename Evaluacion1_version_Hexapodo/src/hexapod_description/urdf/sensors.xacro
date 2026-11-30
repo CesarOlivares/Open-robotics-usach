@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
-  Sensores: marcos y masas (pautas P5 y P8). Sus plugins de Gazebo están
-  en sensors_gazebo.xacro.
+  Sensores: marcos y masas (pautas P5 y P8). Lo que miden en
+  Gazebo (plugins) está en gazebo.xacro.
 
     imu_link              BNO085 en el centro del cuerpo, pegada bajo la
                           placa superior. En el centro mide la orientación

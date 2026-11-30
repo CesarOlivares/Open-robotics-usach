@@ -29,9 +29,9 @@ Dos formas de ejecutarlo (argumento agent):
             compilar nada, solo Docker.
 
 Uso:
-    ros2 launch hexapod_bringup microros_agent.launch.py
-    ros2 launch hexapod_bringup microros_agent.launch.py serial_port:=/dev/ttyACM0
-    ros2 launch hexapod_bringup microros_agent.launch.py agent:=docker
+    ros2 launch hexapod_bringup microros_agent_launch.py
+    ros2 launch hexapod_bringup microros_agent_launch.py serial_port:=/dev/ttyACM0
+    ros2 launch hexapod_bringup microros_agent_launch.py agent:=docker
 """
 
 from ament_index_python.packages import (get_package_share_directory,

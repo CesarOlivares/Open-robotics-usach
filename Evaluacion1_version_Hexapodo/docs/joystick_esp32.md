@@ -102,7 +102,7 @@ como un nodo más (`/hexapod_joystick`). Dos formas:
 
 ```bash
 ls /dev/ttyUSB* /dev/ttyACM*        # ver en qué puerto quedó
-ros2 launch hexapod_bringup bringup.launch.py use_microros:=true serial_port:=/dev/ttyUSB0 agent:=docker
+ros2 launch hexapod_bringup bringup_launch.py use_microros:=true serial_port:=/dev/ttyUSB0 agent:=docker
 ```
 
 | # | Paso | Esperado | ✓ |
@@ -125,7 +125,7 @@ ros2 launch hexapod_bringup bringup.launch.py use_microros:=true serial_port:=/d
 Se publica lo mismo que publicaría la ESP32:
 
 ```bash
-ros2 launch hexapod_bringup bringup.launch.py
+ros2 launch hexapod_bringup bringup_launch.py
 ros2 topic pub -r 20 /hexapod/joystick sensor_msgs/msg/Joy "{axes: [0.0, 0.6], buttons: [0]}"
 ```
 
