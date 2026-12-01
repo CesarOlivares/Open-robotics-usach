@@ -87,7 +87,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.4
+      Distance: 2.4
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.06
         Stereo Focal Distance: 1
@@ -96,7 +96,7 @@ Visualization Manager:
       Focal Point:
         X: 0
         Y: 0
-        Z: 0.3
+        Z: 0.8
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05
       Invert Z Axis: false

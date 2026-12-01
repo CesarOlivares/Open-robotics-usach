@@ -31,10 +31,10 @@ ros2 launch kr4_bringup bringup_launch.py headless:=true use_rviz:=false > /tmp/
 for i in $(seq 1 120); do ros2 control list_controllers 2>/dev/null | grep -q "gripper_controller.*active" && break; sleep 1; done
 ros2 control list_controllers
 step "README 5. Verificación rápida (sensores)"
-timeout 8 ros2 topic hz /octavius/camera/image 2>&1 | grep -m1 "average rate" || echo "camara: SIN DATOS"
-timeout 6 ros2 topic hz /octavius/imu 2>&1 | grep -m1 "average rate" || echo "imu: SIN DATOS"
+timeout 8 ros2 topic hz /kr4/camera/image 2>&1 | grep -m1 "average rate" || echo "camara: SIN DATOS"
+timeout 6 ros2 topic hz /kr4/imu 2>&1 | grep -m1 "average rate" || echo "imu: SIN DATOS"
 
-step "Prueba funcional teclado/joystick (fase3_test.py)"
+step "Prueba funcional teclado/joystick (integration_test.py)"
 python3 /release/integration_test.py
 
 step "Errores en el log del launch"
