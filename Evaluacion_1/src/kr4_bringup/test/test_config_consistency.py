@@ -31,6 +31,8 @@ import xacro
 import yaml
 
 CONFIG_DIR = os.path.join(os.path.dirname(__file__), '..', 'config')
+FIRMWARE = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'firmware',
+                        'kr4_joystick', 'kr4_joystick.ino')
 
 
 def load_yaml(name):
@@ -144,3 +146,16 @@ def test_home_pose_matches_the_initial_position_of_the_simulation(urdf_root, tel
                if j.find('command_interface') is not None}
     for joint, home in zip(teleop['arm_joints'], teleop['home_pose']):
         assert initial[joint] == pytest.approx(home, abs=1e-6)
+
+
+@pytest.mark.skipif(not os.path.exists(FIRMWARE), reason='no está el firmware')
+def test_firmware_publishes_the_topic_the_commander_listens_to(teleop):
+    # El firmware escribe el tópico sin "/" inicial; arm_commander escucha
+    # /kr4/joystick con tantos ejes como juntas mueve el joystick.
+    with open(FIRMWARE, encoding='utf-8') as f:
+        source = f.read()
+    assert '"kr4/joystick"' in source
+    assert f'msg.axes.size = {len(teleop["joystick_joints"])};' in source
+    with open(os.path.join(CONFIG_DIR, '..', 'kr4_bringup', 'arm_commander.py'),
+              encoding='utf-8') as f:
+        assert "'/kr4/joystick'" in f.read()

@@ -16,8 +16,8 @@
   ┌───────────────┐              ┌──────────────┐
   │          GND ─┼──────────────┼─ GND         │
   │          +5V ─┼──────────────┼─ 3V3         │  ← alimentar con 3,3 V, no con 5 V
-  │          VRx ─┼──────────────┼─ GPIO34      │  ← eje X → base
-  │          VRy ─┼──────────────┼─ GPIO35      │  ← eje Y → hombro
+  │          VRx ─┼──────────────┼─ GPIO34      │  ← eje X → A1 (base)
+  │          VRy ─┼──────────────┼─ GPIO35      │  ← eje Y → A2 (hombro)
   │           SW ─┼──────────────┼─ GPIO32      │  ← pulsador (reservado)
   └───────────────┘              │              │
                                  │   USB ───────┼──► PC (micro_ros_agent)
@@ -47,7 +47,7 @@ El firmware hace 4 pasos:
 $$v = \begin{cases} \dfrac{raw - c}{4095 - c} & raw \ge c \\[2ex] \dfrac{raw - c}{c} & raw < c \end{cases} \tag{2}$$
 
    Así el reposo da 0 y ambos topes llegan exactamente a −1 y +1, aunque el centro no esté en la mitad.
-4. **Publicación.** Cada 50 ms (20 Hz) publica un `sensor_msgs/Joy` en `/octavius/joystick` con `axes = [v_x, v_y]` y `buttons = [SW]`.
+4. **Publicación.** Cada 50 ms (20 Hz) publica un `sensor_msgs/Joy` en `/kr4/joystick` con `axes = [v_x, v_y]` y `buttons = [SW]`.
 
 La **zona muerta** y la conversión a velocidad articular **no** están en el firmware: las hace `arm_commander` en ROS (`config/teleop.yaml`). Así se ajustan sin reprogramar la placa.
 
@@ -59,7 +59,7 @@ Requisitos, ya usados en clases:
 - Librería `micro_ros_arduino` versión **jazzy** (desde [github.com/micro-ROS/micro_ros_arduino/releases](https://github.com/micro-ROS/micro_ros_arduino/releases), *Sketch → Include Library → Add .ZIP Library*).
 
 Pasos:
-1. Abrir `firmware/octavius_joystick/octavius_joystick.ino`.
+1. Abrir `firmware/kr4_joystick/kr4_joystick.ino`.
 2. *Herramientas → Placa*: **ESP32 Dev Module**.
 3. *Herramientas → Puerto*: el de la ESP32 (`/dev/ttyUSB0` o `/dev/ttyACM0`).
 4. **Subir**. Si no conecta, mantener presionado el botón *BOOT* de la placa al empezar la carga.

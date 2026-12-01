@@ -1,13 +1,13 @@
 /*
- * Octavius — firmware del joystick (ESP32 + micro-ROS por puerto serial)
- * =====================================================================
+ * KR 4 R600 — firmware del joystick (ESP32 + micro-ROS por puerto serial)
+ * ======================================================================
  *
  * Qué hace:
  *   Lee los 2 ejes de un joystick analógico, los normaliza a [-1, 1] y los
- *   publica en ROS 2 como sensor_msgs/Joy en el tópico /octavius/joystick,
+ *   publica en ROS 2 como sensor_msgs/Joy en el tópico /kr4/joystick,
  *   20 veces por segundo. En ROS, el nodo arm_commander usa:
- *     axes[0] (eje X) → giro de la base
- *     axes[1] (eje Y) → hombro
+ *     axes[0] (eje X) → A1 (giro de la base)
+ *     axes[1] (eje Y) → A2 (hombro)
  *
  * Qué NO hace:
  *   No calcula ángulos, límites ni zona muerta. Eso vive en arm_commander
@@ -80,7 +80,7 @@ rcl_publisher_t publisher;
 sensor_msgs__msg__Joy msg;
 float axes_buffer[2];
 int32_t buttons_buffer[1];
-char frame_id[] = "octavius_joystick";
+char frame_id[] = "kr4_joystick";
 
 // Lectura del joystick en reposo (centro real de cada eje).
 int center_x = ADC_MAX / 2;
@@ -177,7 +177,7 @@ bool create_entities() {
   allocator = rcl_get_default_allocator();
 
   RCCHECK(rclc_support_init(&support, 0, NULL, &allocator));
-  RCCHECK(rclc_node_init_default(&node, "octavius_joystick", "", &support));
+  RCCHECK(rclc_node_init_default(&node, "kr4_joystick", "", &support));
 
   // Publicador "reliable" (QoS por defecto), igual que la suscripción de
   // arm_commander. Uno best_effort no se conectaría con ella.
@@ -185,7 +185,7 @@ bool create_entities() {
     &publisher,
     &node,
     ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, Joy),
-    "octavius/joystick"));
+    "kr4/joystick"));
 
   // El último argumento (true) arranca el timer de inmediato.
   RCCHECK(rclc_timer_init_default2(

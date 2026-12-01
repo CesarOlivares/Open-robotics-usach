@@ -159,11 +159,23 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - `colcon test`: 45 tests, 0 fallas, 0 pendientes.
   - **Sin verificar:** el teclado real. `keyboard_teleop` necesita una terminal interactiva, así que probé el nodo `arm_commander` publicando los mismos mensajes `Joy` que genera, y la traducción de teclas a mensajes con tests unitarios.
 
-### Fase 5: micro-ROS con ESP32 y joystick (R9)
+### Fase 5: micro-ROS con ESP32 y joystick (R9) ✅ sin la placa (1 dic 2026)
 
 - Firmware `kr4_joystick` (tópico `/kr4/joystick`).
 - Launch del agente.
 - **Hecho cuando:** publicar el tópico a mano mueve A1 y A2. Con la placa conectada, el joystick hace lo mismo.
+- **Resultado:**
+  - **Firmware:** `firmware/kr4_joystick/kr4_joystick.ino`. Cambiaron el nodo (`kr4_joystick`), el tópico (`kr4/joystick`) y los comentarios. El circuito, la calibración y los 20 Hz son los mismos de Octavius.
+  - **Agente:** `microros_agent_launch.py` arranca el agente nativo (`Micro-ros/install`) sobre un puerto serial virtual (`socat`) y queda esperando al cliente. Con `use_microros:=true`, `bringup_launch.py` lo levanta junto con la simulación y el control.
+  - **Prueba sin placa:** publicando a mano `sensor_msgs/Joy` en `/kr4/joystick` con el mismo formato del firmware (2 ejes y 1 botón, 20 Hz):
+    - Con X = +1 durante 3 s, A1 avanzó hasta 2,70 rad, y con X = −1 volvió a 1,65 rad.
+    - Con Y = +1 durante 2 s, A2 pasó de −1,571 a −0,471 rad (+1,10 rad, igual que 0,5 rad/s × 2,2 s).
+    - Al dejar de publicar, ambos ejes se detienen. El botón no mueve la pinza.
+  - Test nuevo: el tópico y el número de ejes del firmware coinciden con lo que escucha `arm_commander`.
+  - `colcon test`: 46 tests, 0 fallas.
+  - **Sin verificar:**
+    - **Placa física:** las pruebas H1 a H15 de [`docs/pruebas_hardware.md`](docs/pruebas_hardware.md) quedan pendientes hasta tener la ESP32 y el joystick conectados.
+    - **Compilación:** el firmware no se recompiló con los nombres nuevos, porque este PC no tiene `arduino-cli`. En Octavius compiló con 0 errores, y el cambio es solo de nombres. Se recompila al cargarlo desde el Arduino IDE.
 
 ### Fase 6: Lanzamiento único y entrega reproducible (R10, R11, R14)
 

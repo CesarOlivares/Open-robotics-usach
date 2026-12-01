@@ -20,7 +20,7 @@ Qué es el agente:
     pesado para un microcontrolador. micro-ROS usa en la placa el protocolo
     XRCE-DDS, mucho más liviano, y el agente corre en el PC traduciendo entre
     XRCE-DDS (por el cable USB serial) y DDS. Para el resto de ROS 2 la ESP32
-    aparece como un nodo más (/octavius_joystick).
+    aparece como un nodo más (/kr4_joystick).
 
 Dos formas de ejecutarlo (argumento agent):
     native  paquete micro_ros_agent compilado desde fuente, como indica el
