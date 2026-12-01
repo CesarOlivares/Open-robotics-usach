@@ -16,7 +16,7 @@
 Nodo keyboard_teleop: lee el teclado y publica cada pulsación en ROS.
 
 No decide ángulos ni conoce límites: solo traduce teclas a un mensaje
-sensor_msgs/Joy en /octavius/keyboard. arm_commander lo convierte en
+sensor_msgs/Joy en /kr4/keyboard. arm_commander lo convierte en
 movimiento. Así la lógica de control queda en un solo lugar.
 
 Por qué sensor_msgs/Joy:
@@ -24,11 +24,12 @@ Por qué sensor_msgs/Joy:
     de la ESP32 usa el mismo tipo, así ambos se procesan igual.
 
 Mensaje publicado por cada tecla:
-    axes[0]  codo          w = +1, s = -1
-    axes[1]  muñeca pitch  r = +1, f = -1
-    axes[2]  muñeca roll   e = +1, q = -1
-    buttons[0] = 1         a: abrir / cerrar garra
-    buttons[1] = 1         h: volver a home
+    axes[0]  A3 (codo)                  w = +1, s = -1
+    axes[1]  A4 (giro del antebrazo)    r = +1, f = -1
+    axes[2]  A5 (inclinación muñeca)    t = +1, g = -1
+    axes[3]  A6 (giro de la pinza)      e = +1, q = -1
+    buttons[0] = 1         a: abrir / cerrar pinza
+    buttons[1] = 1         h: volver al HOME de KUKA
 
 Mantener una tecla presionada repite la pulsación (lo hace la terminal),
 así que el brazo avanza un paso por cada repetición.
@@ -50,25 +51,27 @@ from sensor_msgs.msg import Joy
 AXIS_KEYS = {
     'w': (0, 1.0), 's': (0, -1.0),
     'r': (1, 1.0), 'f': (1, -1.0),
-    'e': (2, 1.0), 'q': (2, -1.0),
+    't': (2, 1.0), 'g': (2, -1.0),
+    'e': (3, 1.0), 'q': (3, -1.0),
 }
 # tecla → índice de botón
 BUTTON_KEYS = {'a': 0, 'h': 1}
 
-NUM_AXES = 3
+NUM_AXES = 4
 NUM_BUTTONS = 2
 
 HELP = """
-Octavius — control por teclado
-------------------------------
-  w / s : codo           arriba / abajo
-  r / f : muñeca pitch   arriba / abajo
-  q / e : girar garra    izquierda / derecha
-  a     : abrir / cerrar garra
-  h     : volver a home
+KUKA KR 4 R600 — control por teclado (sentido + según KUKA)
+-----------------------------------------------------------
+  w / s : A3 codo                  +  /  -
+  r / f : A4 giro del antebrazo    +  /  -
+  t / g : A5 inclinación muñeca    +  /  -
+  e / q : A6 giro de la pinza      +  /  -
+  a     : abrir / cerrar pinza
+  h     : volver al HOME de KUKA
   Ctrl+C: salir
 
-(La base y el hombro se mueven con el joystick de la ESP32.)
+(A1 y A2 se mueven con el joystick de la ESP32.)
 """
 
 
@@ -96,7 +99,7 @@ class KeyboardTeleop(Node):
 
     def __init__(self) -> None:
         super().__init__('keyboard_teleop')
-        self.pub = self.create_publisher(Joy, '/octavius/keyboard', 10)
+        self.pub = self.create_publisher(Joy, '/kr4/keyboard', 10)
 
     def publish_key(self, key: str) -> None:
         """Publica la tecla si tiene una función asignada."""

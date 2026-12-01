@@ -13,7 +13,7 @@
 # limitations under the License.
 
 """
-Cálculos del control articular de Octavius, sin dependencias de ROS.
+Cálculos del control articular del KR 4 R600, sin dependencias de ROS.
 
 Está separado del nodo arm_commander para poder probar cada fórmula con
 tests unitarios (test/test_arm_logic.py) sin levantar ROS ni Gazebo.
@@ -36,7 +36,7 @@ def parse_joint_limits(urdf_xml: str) -> Dict[str, Limits]:
     <limit lower=".." upper="..">. Las juntas fixed y continuous no tienen
     recorrido limitado y se omiten.
 
-    Así los límites se definen en un solo lugar (octavius_params.xacro) y el
+    Así los límites se definen en un solo lugar (las macros de KUKA y gripper.xacro) y el
     nodo los recibe a través de /robot_description, sin copiarlos a mano.
     """
     limits: Dict[str, Limits] = {}

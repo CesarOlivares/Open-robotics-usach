@@ -141,7 +141,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - `colcon test`: 42 tests, 0 fallas, 3 pendientes de la fase 4.
   - **Sin verificar:** la imagen de Gazebo a la vista (sin captura posible en este equipo) y que la pinza alcance los objetos de la mesa. Se ve en la fase 4 con el teclado.
 
-### Fase 4: Teleoperación con teclado (R8)
+### Fase 4: Teleoperación con teclado (R8) ✅ (1 dic 2026)
 
 - Adaptar `teleop.yaml`, el home de `arm_logic.py` y el mapa de teclas.
 - Actualizar los tests unitarios.
@@ -149,6 +149,15 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - Cada tecla mueve su eje en Gazebo y en RViz.
   - `h` vuelve a (0, −90, 90, 0, 0, 0).
   - `colcon test` pasa.
+- **Resultado:**
+  - **Teclas:** `w/s` A3, `r/f` A4, `t/g` A5, `e/q` A6 (cada pulsación mueve 0,05 rad ≈ 2,9°), `a` abre o cierra la pinza y `h` vuelve al HOME de KUKA. A1 y A2 van con el joystick, a 0,5 rad/s como máximo.
+  - **HOME de KUKA:** `arm_commander` lee `home_pose` desde `teleop.yaml` (A2 = −90°, A3 = +90°) en vez de volver a 0. Un test comprueba que coincide con la pose con que arranca la simulación.
+  - **Watchdog del joystick:** bajó de 0,5 s a 0,2 s. La ESP32 publica cada 0,05 s, así que tolera 3 mensajes perdidos y, si se corta el cable, el brazo sigue como mucho 0,2 s.
+  - **Pinza:** el recorrido por dedo subió a 30 mm (límite superior 0,030) y se abre a 25 mm, para dejar 50 mm entre las caras de los dedos, más que los 40 mm de los cubos de la celda.
+  - **Prueba de integración** (`scripts/integration_test.py`, con la simulación en marcha): 6 pasos con comparación automática y código de salida. Pasa completa: teclado en A3 a A6 y pinza, joystick en A1 y A2, zona muerta, saturación de A3 en el límite blando (2,598 rad) y vuelta a HOME. En el joystick el brazo avanza entre 2,0 y 2,2 s de integración según cuántos ciclos caigan en la ventana del watchdog (A1 entre 1,00 y 1,10 rad); el test acepta ese rango.
+  - **Alcance de la mesa:** con cinemática inversa numérica, los tres objetos se alcanzan con la pinza apuntando hacia abajo, dentro de los límites de los ejes (cubo rojo con A1 = −15,9°, cilindro azul con +31°, cubo verde con −35°). En Gazebo, el cubo rojo se alcanza sin tocarlo y sin errores de posición. Las bajadas al cubo verde y al cilindro azul quedaron bloqueadas por contacto (2,6° y 4,9° de error). El verde está girado 29° y no cabe entre los dedos; en el azul no determiné la causa. Quedan para la demostración pick and place de la fase 8.
+  - `colcon test`: 45 tests, 0 fallas, 0 pendientes.
+  - **Sin verificar:** el teclado real. `keyboard_teleop` necesita una terminal interactiva, así que probé el nodo `arm_commander` publicando los mismos mensajes `Joy` que genera, y la traducción de teclas a mensajes con tests unitarios.
 
 ### Fase 5: micro-ROS con ESP32 y joystick (R9)
 

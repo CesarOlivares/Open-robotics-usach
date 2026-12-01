@@ -17,30 +17,32 @@ Nodo arm_commander: une joystick y teclado en un solo comando para el brazo.
 
 Problema que resuelve:
     arm_controller (JointGroupPositionController) necesita recibir SIEMPRE
-    los 5 ángulos del brazo juntos. El joystick mueve base y hombro, y el
-    teclado codo y muñeca: si cada uno publicara directo al controlador, uno
-    sobrescribiría lo que mandó el otro. Este nodo guarda el vector objetivo
-    completo y lo actualiza con ambas fuentes.
+    los 6 ángulos del brazo juntos. El joystick mueve A1 y A2, y el teclado
+    A3 a A6: si cada uno publicara directo al controlador, uno sobrescribiría
+    lo que mandó el otro. Este nodo guarda el vector objetivo completo y lo
+    actualiza con ambas fuentes.
 
 Entradas:
     /robot_description   (std_msgs/String)       límites de cada articulación
     /joint_states        (sensor_msgs/JointState) ángulos actuales, solo para
                                                   fijar el objetivo inicial
-    /octavius/joystick   (sensor_msgs/Joy)  MODO VELOCIDAD, ~20 Hz (ESP32)
+    /kr4/joystick        (sensor_msgs/Joy)  MODO VELOCIDAD, ~20 Hz (ESP32)
         axes[i] ∈ [-1, 1] → mueve joystick_joints[i] a v·ω_max
-    /octavius/keyboard   (sensor_msgs/Joy)  MODO PASO, un mensaje por tecla
+    /kr4/keyboard        (sensor_msgs/Joy)  MODO PASO, un mensaje por tecla
         axes[i] ∈ {-1, 0, +1} → mueve keyboard_joints[i] un paso fijo
-        buttons[0] = 1        → alterna garra abierta / cerrada
-        buttons[1] = 1        → vuelve suavemente a la pose home (todo en 0)
+        buttons[0] = 1        → alterna pinza abierta / cerrada
+        buttons[1] = 1        → vuelve suavemente al HOME de KUKA
+                                (home_pose, A2 = -90° y A3 = +90°)
 
 Salidas:
-    /arm_controller/commands     (std_msgs/Float64MultiArray) 5 ángulos [rad]
+    /arm_controller/commands     (std_msgs/Float64MultiArray) 6 ángulos [rad]
     /gripper_controller/commands (std_msgs/Float64MultiArray) apertura de
                                  cada dedo [m], el mismo valor para ambos
 
 Las fórmulas están en arm_logic.py. Los parámetros, en config/teleop.yaml.
 """
 
+import math
 import signal
 from typing import Dict, List, Optional
 
@@ -64,15 +66,15 @@ class ArmCommander(Node):
 
         # ----- Parámetros (config/teleop.yaml) -----
         self.arm_joints: List[str] = self.declare_parameter(
-            'arm_joints', ['base_joint', 'shoulder_joint', 'elbow_joint',
-                           'wrist_pitch_joint', 'wrist_roll_joint']).value
+            'arm_joints', ['joint_1', 'joint_2', 'joint_3',
+                           'joint_4', 'joint_5', 'joint_6']).value
         self.joystick_joints: List[str] = self.declare_parameter(
-            'joystick_joints', ['base_joint', 'shoulder_joint']).value
+            'joystick_joints', ['joint_1', 'joint_2']).value
         self.joystick_axis_sign: List[float] = self.declare_parameter(
             'joystick_axis_sign', [1.0, 1.0]).value
         self.keyboard_joints: List[str] = self.declare_parameter(
-            'keyboard_joints', ['elbow_joint', 'wrist_pitch_joint',
-                                'wrist_roll_joint']).value
+            'keyboard_joints', ['joint_3', 'joint_4', 'joint_5',
+                                'joint_6']).value
         self.rate_hz: float = self.declare_parameter('rate_hz', 50.0).value
         self.max_velocity: float = self.declare_parameter(
             'joystick_max_velocity', 0.5).value
@@ -83,7 +85,9 @@ class ArmCommander(Node):
         self.keyboard_step: float = self.declare_parameter(
             'keyboard_step', 0.05).value
         self.home_velocity: float = self.declare_parameter(
-            'home_velocity', 0.5).value
+            'home_velocity', 0.8).value
+        self.home_pose: List[float] = self.declare_parameter(
+            'home_pose', [0.0, -math.pi / 2, math.pi / 2, 0.0, 0.0, 0.0]).value
         self.limit_margin: float = self.declare_parameter(
             'limit_margin', 0.02).value
         self.gripper_joints: List[str] = self.declare_parameter(
@@ -111,8 +115,8 @@ class ArmCommander(Node):
                                  self.on_robot_description, latched)
         self.create_subscription(JointState, '/joint_states',
                                  self.on_joint_states, 10)
-        self.create_subscription(Joy, '/octavius/joystick', self.on_joystick, 10)
-        self.create_subscription(Joy, '/octavius/keyboard', self.on_keyboard, 10)
+        self.create_subscription(Joy, '/kr4/joystick', self.on_joystick, 10)
+        self.create_subscription(Joy, '/kr4/keyboard', self.on_keyboard, 10)
 
         self.arm_pub = self.create_publisher(
             Float64MultiArray, '/arm_controller/commands', 10)
@@ -168,7 +172,7 @@ class ArmCommander(Node):
             self.homing = False
 
     def on_keyboard(self, msg: Joy) -> None:
-        """Aplica una pulsación de tecla: paso articular, garra o home."""
+        """Aplica una pulsación de tecla: paso articular, pinza o home."""
         if self.target is None:
             return
         for i, joint in enumerate(self.keyboard_joints):
@@ -197,10 +201,11 @@ class ArmCommander(Node):
 
         if self.homing:
             max_delta = self.home_velocity * self.dt
-            for joint in self.arm_joints:
-                self.target[joint] = step_toward(self.target[joint], 0.0,
+            for joint, home in zip(self.arm_joints, self.home_pose):
+                self.target[joint] = step_toward(self.target[joint], home,
                                                  max_delta)
-            if all(v == 0.0 for v in self.target.values()):
+            if all(self.target[j] == home
+                   for j, home in zip(self.arm_joints, self.home_pose)):
                 self.homing = False
                 self.get_logger().info('Pose home alcanzada.')
         elif self.joystick_alive():
@@ -217,7 +222,7 @@ class ArmCommander(Node):
         Watchdog del joystick.
 
         Si no llegan datos en joystick_timeout segundos (cable desconectado,
-        ESP32 reiniciada), se dejan de mover base y hombro en vez de seguir
+        ESP32 reiniciada), se dejan de mover A1 y A2 en vez de seguir
         aplicando la última inclinación recibida.
         """
         if self.last_joystick_time is None:
@@ -226,13 +231,13 @@ class ArmCommander(Node):
         return elapsed * 1e-9 < self.joystick_timeout
 
     def publish_gripper(self) -> None:
-        """Publica la apertura de la garra según su estado actual."""
+        """Publica la apertura de la pinza según su estado actual."""
         value = self.gripper_open if self.gripper_is_open else self.gripper_closed
-        # Misma apertura para cada dedo: la garra es un solo GDL.
+        # Misma apertura para cada dedo: la pinza es un solo GDL.
         self.gripper_pub.publish(
             Float64MultiArray(data=[value] * len(self.gripper_joints)))
         self.get_logger().info(
-            f'Garra {"abierta" if self.gripper_is_open else "cerrada"}')
+            f'Pinza {"abierta" if self.gripper_is_open else "cerrada"}')
 
 
 def main(args=None) -> None:

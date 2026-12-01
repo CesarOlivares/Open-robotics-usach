@@ -89,9 +89,11 @@ def test_step_toward_reaches_goal_without_overshoot():
 
 def test_keyboard_mapping():
     from kr4_bringup.keyboard_teleop import key_to_joy
-    assert key_to_joy('w') == ([1.0, 0.0, 0.0], [0, 0])
-    assert key_to_joy('F') == ([0.0, -1.0, 0.0], [0, 0])
-    assert key_to_joy('q') == ([0.0, 0.0, -1.0], [0, 0])
-    assert key_to_joy('a') == ([0.0, 0.0, 0.0], [1, 0])
-    assert key_to_joy('h') == ([0.0, 0.0, 0.0], [0, 1])
+    assert key_to_joy('w') == ([1.0, 0.0, 0.0, 0.0], [0, 0])
+    assert key_to_joy('F') == ([0.0, -1.0, 0.0, 0.0], [0, 0])
+    assert key_to_joy('t') == ([0.0, 0.0, 1.0, 0.0], [0, 0])
+    assert key_to_joy('g') == ([0.0, 0.0, -1.0, 0.0], [0, 0])
+    assert key_to_joy('q') == ([0.0, 0.0, 0.0, -1.0], [0, 0])
+    assert key_to_joy('a') == ([0.0, 0.0, 0.0, 0.0], [1, 0])
+    assert key_to_joy('h') == ([0.0, 0.0, 0.0, 0.0], [0, 1])
     assert key_to_joy('x') is None

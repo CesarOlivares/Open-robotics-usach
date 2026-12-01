@@ -20,7 +20,8 @@
   predeterminado de Gazebo Harmonic (DART) no implementa restricciones mimic.
 
   q = 0      → pinza cerrada (los dedos se tocan; el límite inferior es -2 mm)
-  q = 0.025  → pinza abierta (cada dedo se separa 2,5 cm)
+  q = 0.030  → pinza abierta del todo (cada dedo se separa 3 cm: 60 mm entre las caras de los dedos,
+               más que los 40 mm de los cubos de la celda)
 
   Masa total de la pinza y los sensores: unos 0,33 kg, muy por debajo de la
   carga nominal del KR 4 R600 (3 kg).
@@ -43,7 +44,7 @@
        una junta que parte exactamente sobre su límite queda trabada y no se
        deja mover. Con el margen, "cerrada" (0) cae dentro del recorrido. -->
   <xacro:property name="gripper_lower" value="-0.002"/>
-  <xacro:property name="gripper_upper" value="0.025"/>
+  <xacro:property name="gripper_upper" value="0.030"/>
   <xacro:property name="gripper_velocity" value="0.1"/>
   <xacro:property name="gripper_effort" value="20.0"/>
 

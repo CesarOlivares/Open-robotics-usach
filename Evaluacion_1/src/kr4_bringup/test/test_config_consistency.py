@@ -25,7 +25,7 @@ import os
 import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
-from kr4_bringup.arm_logic import parse_joint_limits
+from kr4_bringup.arm_logic import parse_joint_limits, soft_limits
 import pytest
 import xacro
 import yaml
@@ -68,11 +68,10 @@ def ros2_control_command_joints(urdf_root):
             if j.find('command_interface') is not None}
 
 
-@pytest.mark.skip(reason='Pendiente: fase 2 (pinza) y fase 4 (teleop de 6 ejes)')
-def test_robot_has_six_degrees_of_freedom(limits, teleop):
-    # 5 articulaciones del brazo + la garra (2 juntas, un solo GDL)
+def test_robot_has_six_axes_and_a_two_finger_gripper(limits, teleop):
+    # 6 ejes del brazo + la pinza (2 juntas, un solo GDL)
+    assert len(teleop['arm_joints']) == 6
     assert len(limits) == len(teleop['arm_joints']) + len(teleop['gripper_joints'])
-    assert len(teleop['arm_joints']) + 1 == 6
 
 
 def test_controller_joints_exist_and_are_commandable(urdf_root, limits,
@@ -85,7 +84,6 @@ def test_controller_joints_exist_and_are_commandable(urdf_root, limits,
                 f'{name}: {joint} no tiene command_interface en <ros2_control>'
 
 
-@pytest.mark.skip(reason='Pendiente: fase 4 (teleop.yaml con joint_1 a joint_6)')
 def test_teleop_arm_joints_match_controller_order(controllers, teleop):
     # arm_commander publica los ángulos en este orden: debe ser el mismo
     # que espera arm_controller.
@@ -99,7 +97,6 @@ def test_teleop_input_joints_are_arm_joints(teleop):
     assert len(teleop['joystick_axis_sign']) == len(teleop['joystick_joints'])
 
 
-@pytest.mark.skip(reason='Pendiente: fase 4 (teleop.yaml con joint_1 a joint_6)')
 def test_limit_margin_fits_every_arm_joint(limits, teleop):
     for joint in teleop['arm_joints']:
         lower, upper = limits[joint]
@@ -124,3 +121,26 @@ def test_bridge_covers_every_sensor_topic(urdf_root):
         topic = '/' + sensor.find('topic').text.lstrip('/')
         assert topic in bridged, f'sensor {sensor.get("name")}: {topic} sin bridge'
     assert '/clock' in bridged
+
+
+def test_every_axis_has_exactly_one_input(teleop):
+    # A1 y A2 con el joystick; A3 a A6 con el teclado; ninguno repetido.
+    moved = teleop['joystick_joints'] + teleop['keyboard_joints']
+    assert sorted(moved) == sorted(teleop['arm_joints'])
+
+
+def test_home_pose_is_inside_the_soft_limits(limits, teleop):
+    assert len(teleop['home_pose']) == len(teleop['arm_joints'])
+    for joint, home in zip(teleop['arm_joints'], teleop['home_pose']):
+        lower, upper = soft_limits(limits[joint], teleop['limit_margin'])
+        assert lower <= home <= upper, f'{joint}: HOME fuera de los límites blandos'
+
+
+def test_home_pose_matches_the_initial_position_of_the_simulation(urdf_root, teleop):
+    # El robot arranca en la pose que declara ros2_control.xacro; la tecla h
+    # debe devolverlo exactamente ahí.
+    initial = {j.get('name'): float(j.find('command_interface/param').text)
+               for j in urdf_root.iter('joint')
+               if j.find('command_interface') is not None}
+    for joint, home in zip(teleop['arm_joints'], teleop['home_pose']):
+        assert initial[joint] == pytest.approx(home, abs=1e-6)

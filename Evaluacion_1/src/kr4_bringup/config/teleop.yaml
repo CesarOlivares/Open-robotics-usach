@@ -1,51 +1,65 @@
-# Parámetros de teleoperación de Octavius.
+# Parámetros de teleoperación del KR 4 R600.
 # Los lee el nodo arm_commander (kr4_bringup/arm_commander.py).
+#
+# Las velocidades son MUY inferiores a las del robot real (336 a 800 °/s según
+# el eje): es un brazo de 27 kg y, con teclado y joystick, no se busca rapidez
+# sino control fino.
 
 arm_commander:
   ros__parameters:
-    # Orden de los 5 ángulos que espera /arm_controller/commands.
+    # Orden de los 6 ángulos que espera /arm_controller/commands.
     # Debe coincidir con "joints" de arm_controller en controllers.yaml.
     arm_joints:
-      - base_joint
-      - shoulder_joint
-      - elbow_joint
-      - wrist_pitch_joint
-      - wrist_roll_joint
+      - joint_1
+      - joint_2
+      - joint_3
+      - joint_4
+      - joint_5
+      - joint_6
 
     # Frecuencia del lazo del nodo [Hz] → Δt = 1 / rate_hz = 0.02 s
     rate_hz: 50.0
 
     # ----- Joystick (ESP32 vía micro-ROS), modo velocidad -----
-    # axes[0] (eje X) → base, axes[1] (eje Y) → hombro
-    joystick_joints: [base_joint, shoulder_joint]
+    # axes[0] (eje X) → A1 (giro de la base), axes[1] (eje Y) → A2 (hombro)
+    # A1 positivo gira en sentido horario visto desde arriba (convención KUKA):
+    # joystick a la derecha = base hacia la derecha del robot. A2 positivo
+    # inclina el brazo hacia adelante: joystick hacia adelante = brazo adelante.
+    joystick_joints: [joint_1, joint_2]
     # Signo de cada eje: -1.0 invierte el sentido si el joystick quedó
     # montado al revés.
     joystick_axis_sign: [1.0, 1.0]
-    # Velocidad articular con el joystick a tope [rad/s]
+    # Velocidad articular con el joystick a tope [rad/s] (0.5 rad/s ≈ 28,6 °/s)
     joystick_max_velocity: 0.5
     # Lecturas con |v| menor que esto se toman como 0
     joystick_deadzone: 0.1
-    # Sin mensajes del joystick por más de esto [s] → se detienen base y hombro
-    joystick_timeout: 0.5
+    # Sin mensajes del joystick por más de esto [s] → se detienen A1 y A2.
+    # La ESP32 publica a 20 Hz (cada 0,05 s): 0,2 s tolera 3 mensajes perdidos
+    # y, si se corta el cable, el brazo sigue como mucho 0,2 s.
+    joystick_timeout: 0.2
 
     # ----- Teclado, modo paso -----
-    # axes[0] → codo (w/s), axes[1] → muñeca pitch (r/f), axes[2] → muñeca roll (q/e)
-    keyboard_joints: [elbow_joint, wrist_pitch_joint, wrist_roll_joint]
+    # axes[0] → A3 (w/s), axes[1] → A4 (r/f), axes[2] → A5 (t/g), axes[3] → A6 (e/q)
+    keyboard_joints: [joint_3, joint_4, joint_5, joint_6]
     # Ángulo que avanza la articulación por cada pulsación [rad] (≈ 2,9°)
     keyboard_step: 0.05
 
     # ----- Límites blandos -----
     # Margen [rad] que se deja dentro de cada límite del URDF (≈ 1,1°).
-    # Nunca se comanda el tope físico: en Gazebo (DART) una junta revoluta
-    # comandada justo en su límite queda trabada.
+    # Nunca se comanda el tope físico: en Gazebo (DART) una junta comandada
+    # justo en su límite queda trabada.
     limit_margin: 0.02
 
-    # ----- Pose home (tecla h) -----
-    # Velocidad con que todas las articulaciones vuelven a 0 [rad/s]
-    home_velocity: 0.5
+    # ----- HOME de KUKA (tecla h) -----
+    # A1 = 0°, A2 = -90°, A3 = +90°, A4 = 0°, A5 = 0°, A6 = 0°, en radianes y
+    # en el orden de arm_joints. Es la misma pose con que arranca el robot
+    # (initial_value en ros2_control.xacro).
+    home_pose: [0.0, -1.5707963, 1.5707963, 0.0, 0.0, 0.0]
+    # Velocidad con que cada articulación vuelve al HOME [rad/s]
+    home_velocity: 0.8
 
-    # ----- Garra (tecla a) -----
+    # ----- Pinza (tecla a) -----
     # Juntas de los dos dedos: reciben siempre el mismo valor
     gripper_joints: [gripper_left_joint, gripper_right_joint]
-    gripper_open: 0.02    # apertura de cada dedo [m]
+    gripper_open: 0.025   # apertura de cada dedo [m]: 50 mm libres entre los dedos
     gripper_closed: 0.0
