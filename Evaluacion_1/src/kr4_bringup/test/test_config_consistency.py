@@ -111,7 +111,6 @@ def test_gripper_joints_match_controller(controllers, teleop):
         controllers['gripper_controller']['ros__parameters']['joints']
 
 
-@pytest.mark.skip(reason='Pendiente: fase 2 (pinza)')
 def test_gripper_values_within_limits(limits, teleop):
     for joint in teleop['gripper_joints']:
         lower, upper = limits[joint]

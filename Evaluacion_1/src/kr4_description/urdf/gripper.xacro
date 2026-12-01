@@ -1,0 +1,112 @@
+<?xml version="1.0"?>
+<!--
+  Pinza de dos dedos montada en la brida del KR 4 R600 (frame tool0).
+
+  Diseño propio: KUKA vende el robot sin herramienta. Es una pinza genérica
+  que sirve para mover el brazo con una carga realista y para llevar la
+  cámara (eye-in-hand).
+
+    tool0 ─ gripper_base_link ─┬─ gripper_left_joint  ─ finger_left_link   prismático, eje +Y
+                               └─ gripper_right_joint ─ finger_right_link  prismático, eje -Y
+
+  El eje Z de tool0 sale de la brida: la pinza y sus dedos apuntan en +Z.
+
+  Abrir y cerrar es UN solo grado de libertad formado por dos juntas
+  prismáticas que SIEMPRE reciben el mismo valor (gripper_controller manda
+  la misma apertura a ambos dedos). Como el eje del dedo derecho apunta a -Y,
+  los dedos se mueven en espejo.
+
+  Por qué no se usa <mimic> (un dedo que copia al otro): el motor de física
+  predeterminado de Gazebo Harmonic (DART) no implementa restricciones mimic.
+
+  q = 0      → pinza cerrada (los dedos se tocan)
+  q = 0.025  → pinza abierta (cada dedo se separa 2,5 cm)
+
+  Masa total de la pinza y los sensores: unos 0,33 kg, muy por debajo de la
+  carga nominal del KR 4 R600 (3 kg).
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Medidas [m] y masas [kg] -->
+  <xacro:property name="gripper_base_x" value="0.060"/>
+  <xacro:property name="gripper_base_y" value="0.080"/>
+  <xacro:property name="gripper_base_z" value="0.040"/>
+  <xacro:property name="gripper_base_mass" value="0.25"/>
+
+  <xacro:property name="finger_x" value="0.030"/>
+  <xacro:property name="finger_y" value="0.010"/>
+  <xacro:property name="finger_z" value="0.050"/>
+  <xacro:property name="finger_mass" value="0.03"/>
+
+  <!-- Recorrido de cada dedo [m] y límites de la articulación -->
+  <xacro:property name="gripper_lower" value="0.0"/>
+  <xacro:property name="gripper_upper" value="0.025"/>
+  <xacro:property name="gripper_velocity" value="0.1"/>
+  <xacro:property name="gripper_effort" value="20.0"/>
+
+  <xacro:macro name="finger_link" params="name">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 ${finger_z/2}"/>
+        <geometry><box size="${finger_x} ${finger_y} ${finger_z}"/></geometry>
+        <material name="gripper_dark"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${finger_z/2}"/>
+        <geometry><box size="${finger_x} ${finger_y} ${finger_z}"/></geometry>
+      </collision>
+      <xacro:box_inertial m="${finger_mass}" x="${finger_x}" y="${finger_y}" z="${finger_z}">
+        <origin xyz="0 0 ${finger_z/2}"/>
+      </xacro:box_inertial>
+    </link>
+  </xacro:macro>
+
+  <xacro:macro name="gripper" params="parent">
+
+    <joint name="${parent}-gripper_base_link" type="fixed">
+      <parent link="${parent}"/>
+      <child link="gripper_base_link"/>
+    </joint>
+
+    <link name="gripper_base_link">
+      <visual>
+        <origin xyz="0 0 ${gripper_base_z/2}"/>
+        <geometry><box size="${gripper_base_x} ${gripper_base_y} ${gripper_base_z}"/></geometry>
+        <material name="gripper_grey"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${gripper_base_z/2}"/>
+        <geometry><box size="${gripper_base_x} ${gripper_base_y} ${gripper_base_z}"/></geometry>
+      </collision>
+      <xacro:box_inertial m="${gripper_base_mass}" x="${gripper_base_x}" y="${gripper_base_y}" z="${gripper_base_z}">
+        <origin xyz="0 0 ${gripper_base_z/2}"/>
+      </xacro:box_inertial>
+    </link>
+
+    <!-- Dedo izquierdo -->
+    <joint name="gripper_left_joint" type="prismatic">
+      <parent link="gripper_base_link"/>
+      <child link="finger_left_link"/>
+      <origin xyz="0 ${finger_y/2} ${gripper_base_z}"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${gripper_lower}" upper="${gripper_upper}"
+             velocity="${gripper_velocity}" effort="${gripper_effort}"/>
+      <dynamics damping="1.0" friction="0.1"/>
+    </joint>
+    <xacro:finger_link name="finger_left_link"/>
+
+    <!-- Dedo derecho: mismo valor, eje opuesto -->
+    <joint name="gripper_right_joint" type="prismatic">
+      <parent link="gripper_base_link"/>
+      <child link="finger_right_link"/>
+      <origin xyz="0 ${-finger_y/2} ${gripper_base_z}"/>
+      <axis xyz="0 -1 0"/>
+      <limit lower="${gripper_lower}" upper="${gripper_upper}"
+             velocity="${gripper_velocity}" effort="${gripper_effort}"/>
+      <dynamics damping="1.0" friction="0.1"/>
+    </joint>
+    <xacro:finger_link name="finger_right_link"/>
+
+  </xacro:macro>
+
+</robot>

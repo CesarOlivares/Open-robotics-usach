@@ -7,19 +7,31 @@
      └─ pedestal_base ── floor_plate, column, top_plate, controller (KR C5 micro)
      └─ base_link  (apoyado sobre la placa superior, a pedestal_height del piso)
          └─ joint_1 ─ link_1 ─ joint_2 ─ link_2 ─ joint_3 ─ link_3
-            ─ joint_4 ─ link_4 ─ joint_5 ─ link_5 ─ joint_6 ─ link_6 ─ flange / tool0
+            ─ joint_4 ─ link_4 ─ joint_5 ─ link_5 ─ joint_6 ─ link_6 ─ flange
+                                                                   └─ tool0 ─ gripper_base_link
+                                                                      ├─ finger_left_link / finger_right_link
+                                                                      ├─ camera_link ─ camera_optical_link
+                                                                      └─ imu_link
 
   Archivos (un archivo por cosa que se busca o se cambia por separado):
     kr4_r600.xacro   el brazo, copia del modelo oficial de KUKA (no se edita;
                      ver referencias_kuka/ORIGEN.md)
     pedestal.xacro   la plataforma y el controlador (diseño propio)
+    gripper.xacro    pinza de dos dedos en la brida (diseño propio)
+    sensors.xacro    cámara RGB e IMU, con sus plugins de Gazebo
+    materials.xacro, inertial.xacro   colores y fórmulas de inercia
 
   Ver:  ros2 launch kr4_description display_launch.py
 -->
 <robot name="kr4_r600" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
+  <xacro:property name="PI" value="3.14159265358979"/>
+  <xacro:include filename="$(find kr4_description)/urdf/materials.xacro"/>
+  <xacro:include filename="$(find kr4_description)/urdf/inertial.xacro"/>
   <xacro:include filename="$(find kr4_description)/urdf/pedestal.xacro"/>
   <xacro:include filename="$(find kr4_description)/urdf/kr4_r600.xacro"/>
+  <xacro:include filename="$(find kr4_description)/urdf/gripper.xacro"/>
+  <xacro:include filename="$(find kr4_description)/urdf/sensors.xacro"/>
 
   <link name="world"/>
 
@@ -35,5 +47,9 @@
     <child link="base_link"/>
     <origin xyz="0 0 ${pedestal_height}"/>
   </joint>
+
+  <!-- La pinza va en la brida; la cámara y la IMU, en la base de la pinza -->
+  <xacro:gripper parent="tool0"/>
+  <xacro:kr4_sensors camera_parent="gripper_base_link" imu_parent="gripper_base_link"/>
 
 </robot>

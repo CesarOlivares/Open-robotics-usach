@@ -40,13 +40,6 @@
   <xacro:property name="controller_z" value="0.134"/>
   <xacro:property name="controller_x_center" value="-0.40"/>
 
-  <material name="pedestal_steel">
-    <color rgba="0.42 0.44 0.47 1.0"/>
-  </material>
-  <material name="controller_dark">
-    <color rgba="0.17 0.18 0.20 1.0"/>
-  </material>
-
   <!-- Una caja con su visual y su colisión (misma forma) -->
   <xacro:macro name="solid_box" params="name size_x size_y size_z x y z material">
     <link name="${name}">

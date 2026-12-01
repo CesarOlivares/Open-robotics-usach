@@ -67,6 +67,8 @@ def link_position(urdf_root, target, angles):
     pose = np.eye(4)
     for joint in reversed(chain):
         origin = joint.find('origin')
+        if origin is None:   # sin <origin>: el hijo coincide con el padre
+            origin = ET.Element('origin')
         xyz = [float(v) for v in origin.get('xyz', '0 0 0').split()]
         rpy = [float(v) for v in origin.get('rpy', '0 0 0').split()]
         step = np.eye(4)
@@ -110,3 +112,47 @@ def test_reach_matches_datasheet(urdf_root):
     wrist = link_position(urdf_root, 'link_5', zero)
     reach = math.hypot(wrist[0] - a2[0], wrist[2] - a2[2])
     assert reach == pytest.approx(0.601, abs=0.005)
+
+
+def test_gripper_fingers_are_mirrored_prismatic_joints(urdf_root):
+    fingers = {j.get('name'): j for j in urdf_root.iter('joint')
+               if j.get('type') == 'prismatic'}
+    assert set(fingers) == {'gripper_left_joint', 'gripper_right_joint'}
+    axes = {n: j.find('axis').get('xyz') for n, j in fingers.items()}
+    assert axes['gripper_left_joint'] == '0 1 0'
+    assert axes['gripper_right_joint'] == '0 -1 0'
+
+
+def test_gripper_hangs_from_the_flange(urdf_root):
+    parents = {j.find('child').get('link'): j.find('parent').get('link')
+               for j in urdf_root.iter('joint')}
+    assert parents['gripper_base_link'] == 'tool0'
+    assert parents['camera_link'] == 'gripper_base_link'
+    assert parents['imu_link'] == 'gripper_base_link'
+
+
+def test_end_tooling_is_well_under_the_rated_payload(urdf_root):
+    # La carga nominal del KR 4 R600 es 3 kg (hoja de datos)
+    tooling = {'gripper_base_link', 'finger_left_link', 'finger_right_link',
+               'camera_link', 'imu_link'}
+    mass = sum(float(link.find('inertial/mass').get('value'))
+               for link in urdf_root.iter('link') if link.get('name') in tooling)
+    assert 0 < mass < 0.5
+
+
+def test_camera_sits_on_the_side_of_the_gripper_base(urdf_root):
+    # En HOME la pinza apunta a +x (eje z de tool0). Los dedos salen hacia +x
+    # desde la base; la cámara queda a media altura de la base (z/2 = 20 mm)
+    # y por debajo de ella, pegada a su cara +x local.
+    angles = {f'joint_{i + 1}': math.radians(d) for i, d in enumerate(HOME_DEG)}
+    base = link_position(urdf_root, 'gripper_base_link', angles)
+    finger = link_position(urdf_root, 'finger_left_link', angles)
+    camera = link_position(urdf_root, 'camera_optical_link', angles)
+    assert finger[0] == pytest.approx(base[0] + 0.040)
+    assert camera[0] == pytest.approx(base[0] + 0.020)
+    assert camera[2] == pytest.approx(base[2] - 0.040)
+
+
+def test_sensor_topics_use_the_kr4_namespace(urdf_root):
+    topics = {s.find('topic').text for s in urdf_root.iter('sensor')}
+    assert topics == {'kr4/camera/image', 'kr4/imu'}

@@ -103,11 +103,19 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - Nuevo `test_robot_model.py` comprueba rangos, altura del pedestal, TCP en HOME y alcance. `colcon test`: 35 tests, 0 fallas, 4 pendientes (se activan en las fases 2 a 4).
   - Medidas del pedestal: placa de piso 800 × 450 × 20 mm, columna de 160 mm de lado y 550 mm de alto, placa superior de 240 mm, KR C5 micro de 300 × 134 × 392 mm sobre la placa de piso. La base del brazo queda a 585 mm del piso.
 
-### Fase 2: Pinza y sensores (R7)
+### Fase 2: Pinza y sensores (R7) ✅ (1 dic 2026)
 
 - Pinza de 2 dedos montada en `flange`.
 - Cámara RGB en la pinza (eye-in-hand) e IMU en la muñeca, con los mismos plugins de Gazebo que Octavius.
 - **Hecho cuando:** el árbol TF muestra `tool0 → pinza → camera_optical_link`, y RViz dibuja la pinza alineada con la brida.
+- **Resultado:**
+  - `gripper.xacro`: base de 60 × 80 × 40 mm y dos dedos prismáticos en espejo (0 a 25 mm cada uno), colgados de `tool0`. Masa de pinza y sensores: unos 0,33 kg, contra los 3 kg de carga nominal.
+  - `sensors.xacro`: cámara RGB 640 × 480 a 15 Hz e IMU a 100 Hz, con los mismos plugins de Gazebo que Octavius y tópicos `/kr4/camera/image`, `/kr4/camera/camera_info` y `/kr4/imu`. El `gz_bridge.yaml` ya usa esos nombres.
+  - **Cambio respecto al plan:** la IMU va en `gripper_base_link` (extremo de la muñeca, gira con A6) y no sobre la muñeca. Las mallas de KUKA son una pieza por eje y no hay una superficie donde apoyarla.
+  - `materials.xacro` e `inertial.xacro` nuevos (colores y fórmulas de inercia).
+  - TF en HOME medida con `tf2_echo`: `tool0` en (0,385; 0; 1,225) m, dedos a 40 mm de `tool0` en +x, cámara y IMU en caras opuestas de la base de la pinza. El eje óptico de la cámara apunta a +x, hacia donde apuntan los dedos.
+  - `colcon test`: 40 tests, 0 fallas, 3 pendientes (fases 3 y 4).
+  - **Sin verificar aún:** que los sensores publiquen datos. Eso requiere Gazebo y llega en la fase 3.
 
 ### Fase 3: Gazebo y ros2_control (R6, R8 parcial)
 

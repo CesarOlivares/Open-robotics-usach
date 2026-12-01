@@ -15,22 +15,22 @@
   direction: GZ_TO_ROS
 
 # SENSOR 1: cámara de la garra — imagen RGB
-- ros_topic_name: "/octavius/camera/image"
-  gz_topic_name: "/octavius/camera/image"
+- ros_topic_name: "/kr4/camera/image"
+  gz_topic_name: "/kr4/camera/image"
   ros_type_name: "sensor_msgs/msg/Image"
   gz_type_name: "gz.msgs.Image"
   direction: GZ_TO_ROS
 
 # SENSOR 1: cámara de la garra — parámetros intrínsecos (focal, centro óptico)
-- ros_topic_name: "/octavius/camera/camera_info"
-  gz_topic_name: "/octavius/camera/camera_info"
+- ros_topic_name: "/kr4/camera/camera_info"
+  gz_topic_name: "/kr4/camera/camera_info"
   ros_type_name: "sensor_msgs/msg/CameraInfo"
   gz_type_name: "gz.msgs.CameraInfo"
   direction: GZ_TO_ROS
 
 # SENSOR 2: IMU de la muñeca — orientación, velocidad angular, aceleración
-- ros_topic_name: "/octavius/imu"
-  gz_topic_name: "/octavius/imu"
+- ros_topic_name: "/kr4/imu"
+  gz_topic_name: "/kr4/imu"
   ros_type_name: "sensor_msgs/msg/Imu"
   gz_type_name: "gz.msgs.IMU"
   direction: GZ_TO_ROS
