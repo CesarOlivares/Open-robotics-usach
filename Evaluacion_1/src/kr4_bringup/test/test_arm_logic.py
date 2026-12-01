@@ -15,8 +15,8 @@
 """Tests unitarios de los cálculos de arm_logic (sin ROS)."""
 
 from kr4_bringup.arm_logic import (apply_deadzone, apply_step, clamp,
-                                        integrate_velocity, parse_joint_limits,
-                                        soft_limits, step_toward)
+                                   integrate_velocity, parse_joint_limits,
+                                   soft_limits, step_toward)
 import pytest
 
 URDF = """

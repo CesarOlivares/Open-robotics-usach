@@ -1,0 +1,12 @@
+# Posición inicial de los sliders de joint_state_publisher_gui (y del joint_state_publisher sin GUI; ambos nodos se llaman joint_state_publisher): HOME de KUKA
+# (A1 = 0°, A2 = -90°, A3 = +90°, A4 = 0°, A5 = 0°, A6 = 0°), en radianes.
+# Con todo en 0 el brazo queda estirado y horizontal.
+joint_state_publisher:
+  ros__parameters:
+    zeros:
+      joint_1: 0.0
+      joint_2: -1.5707963
+      joint_3: 1.5707963
+      joint_4: 0.0
+      joint_5: 0.0
+      joint_6: 0.0

@@ -86,7 +86,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
 - **Hecho cuando:** `colcon build` compila los dos paquetes sin errores.
 - **Resultado:** `colcon build` compila los dos paquetes. `test_arm_logic.py` pasa (10/10). Los 5 tests de `test_config_consistency.py` que procesan el URDF fallan hasta la fase 1, que trae el modelo. Los nodos y launch de `kr4_bringup` conservan por ahora los tópicos y nombres de Octavius; se adaptan en las fases 3 a 5.
 
-### Fase 1: Modelo del KR 4 sobre su pedestal, en RViz (R2, R3, R4, R5)
+### Fase 1: Modelo del KR 4 sobre su pedestal, en RViz (R2, R3, R4, R5) ✅ (1 dic 2026)
 
 - Copiar la macro y las mallas oficiales al paquete. Crear `robot.xacro` con `world → pedestal → base_link`.
 - Agregar `pedestal.xacro` con el pedestal y el KR C5 micro.
@@ -95,6 +95,13 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - `check_urdf` pasa.
   - Los 6 sliders respetan los rangos de la hoja de datos.
   - En HOME, el TCP queda en (385, 0, 640) mm sobre `base_link`, igual que en el visor.
+- **Resultado:**
+  - `kr4_description` trae `robot.xacro` (principal), `kr4_r600.xacro` (macro oficial de KUKA sin editar), `pedestal.xacro` (diseño propio), las mallas, `display_launch.py`, `display.rviz` y `config/home_pose.yaml`.
+  - `check_urdf` pasa. Los rangos de los 6 ejes coinciden con la hoja de datos.
+  - Con los ángulos de HOME, el TCP queda en (385, 0, 640) mm sobre `base_link` (1,225 m sobre el piso, medido con `tf2_echo`). El alcance A2 → muñeca da 601 mm.
+  - Los sliders de `joint_state_publisher_gui` arrancan en HOME gracias a `home_pose.yaml`.
+  - Nuevo `test_robot_model.py` comprueba rangos, altura del pedestal, TCP en HOME y alcance. `colcon test`: 35 tests, 0 fallas, 4 pendientes (se activan en las fases 2 a 4).
+  - Medidas del pedestal: placa de piso 800 × 450 × 20 mm, columna de 160 mm de lado y 550 mm de alto, placa superior de 240 mm, KR C5 micro de 300 × 134 × 392 mm sobre la placa de piso. La base del brazo queda a 585 mm del piso.
 
 ### Fase 2: Pinza y sensores (R7)
 

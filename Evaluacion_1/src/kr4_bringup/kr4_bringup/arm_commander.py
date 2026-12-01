@@ -45,8 +45,8 @@ import signal
 from typing import Dict, List, Optional
 
 from kr4_bringup.arm_logic import (apply_deadzone, apply_step,
-                                        integrate_velocity, parse_joint_limits,
-                                        soft_limits, step_toward)
+                                   integrate_velocity, parse_joint_limits,
+                                   soft_limits, step_toward)
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile

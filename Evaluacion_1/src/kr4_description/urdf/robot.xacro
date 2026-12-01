@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  KUKA KR 4 R600 sobre su pedestal (Evaluación 1).
+
+  Árbol cinemático:
+    world
+     └─ pedestal_base ── floor_plate, column, top_plate, controller (KR C5 micro)
+     └─ base_link  (apoyado sobre la placa superior, a pedestal_height del piso)
+         └─ joint_1 ─ link_1 ─ joint_2 ─ link_2 ─ joint_3 ─ link_3
+            ─ joint_4 ─ link_4 ─ joint_5 ─ link_5 ─ joint_6 ─ link_6 ─ flange / tool0
+
+  Archivos (un archivo por cosa que se busca o se cambia por separado):
+    kr4_r600.xacro   el brazo, copia del modelo oficial de KUKA (no se edita;
+                     ver referencias_kuka/ORIGEN.md)
+    pedestal.xacro   la plataforma y el controlador (diseño propio)
+
+  Ver:  ros2 launch kr4_description display_launch.py
+-->
+<robot name="kr4_r600" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find kr4_description)/urdf/pedestal.xacro"/>
+  <xacro:include filename="$(find kr4_description)/urdf/kr4_r600.xacro"/>
+
+  <link name="world"/>
+
+  <xacro:pedestal/>
+  <joint name="world-pedestal_base" type="fixed">
+    <parent link="world"/>
+    <child link="pedestal_base"/>
+  </joint>
+
+  <xacro:kuka_kr4_r600_robot prefix="" package_name="kr4_description"/>
+  <joint name="world-base_link" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${pedestal_height}"/>
+  </joint>
+
+</robot>

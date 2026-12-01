@@ -8,7 +8,7 @@ find_package(ament_cmake REQUIRED)
 # install/kr4_description/share/kr4_description/, que es donde los busca
 # get_package_share_directory() y $(find kr4_description).
 install(
-  DIRECTORY urdf meshes launch rviz
+  DIRECTORY urdf meshes launch rviz config
   DESTINATION share/${PROJECT_NAME}
 )
 

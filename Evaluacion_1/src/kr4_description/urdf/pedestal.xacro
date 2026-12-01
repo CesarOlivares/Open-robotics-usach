@@ -1,0 +1,101 @@
+<?xml version="1.0"?>
+<!--
+  Plataforma sobre la que va el KR 4 R600: placa de piso, columna, placa
+  superior y el controlador KR C5 micro.
+
+  Esto NO viene de KUKA: el repositorio oficial no trae pedestal ni
+  controlador. Son cajas con medidas reales:
+    - Controlador KR C5 micro: 300 x 134 x 392 mm (ancho x alto x fondo),
+      hoja de datos del fabricante.
+    - Placa superior de 240 mm de lado: cubre la huella de 179 x 179 mm
+      de la base del brazo (hoja de datos KR 4 R600).
+  El resto (altura de la columna, placa de piso) es de diseño propio.
+
+  El frame "pedestal_base" está en el piso, bajo el centro de la columna.
+  La parte de arriba del pedestal queda a pedestal_height sobre el piso:
+  ahí se monta base_link del brazo.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Medidas [m] -->
+  <xacro:property name="floor_plate_x" value="0.80"/>
+  <xacro:property name="floor_plate_y" value="0.45"/>
+  <xacro:property name="floor_plate_z" value="0.02"/>
+  <!-- La columna queda en x = 0; la placa de piso se extiende hacia atrás
+       (-x) para dar lugar al controlador -->
+  <xacro:property name="floor_plate_x_center" value="-0.15"/>
+
+  <xacro:property name="column_side" value="0.16"/>
+  <xacro:property name="column_height" value="0.55"/>
+
+  <xacro:property name="top_plate_side" value="0.24"/>
+  <xacro:property name="top_plate_z" value="0.015"/>
+
+  <!-- Altura donde se apoya el brazo: placa de piso + columna + placa superior -->
+  <xacro:property name="pedestal_height" value="${floor_plate_z + column_height + top_plate_z}"/>
+
+  <!-- KR C5 micro apoyado sobre la placa de piso -->
+  <xacro:property name="controller_x" value="0.392"/>
+  <xacro:property name="controller_y" value="0.300"/>
+  <xacro:property name="controller_z" value="0.134"/>
+  <xacro:property name="controller_x_center" value="-0.40"/>
+
+  <material name="pedestal_steel">
+    <color rgba="0.42 0.44 0.47 1.0"/>
+  </material>
+  <material name="controller_dark">
+    <color rgba="0.17 0.18 0.20 1.0"/>
+  </material>
+
+  <!-- Una caja con su visual y su colisión (misma forma) -->
+  <xacro:macro name="solid_box" params="name size_x size_y size_z x y z material">
+    <link name="${name}">
+      <visual>
+        <origin xyz="${x} ${y} ${z}"/>
+        <geometry><box size="${size_x} ${size_y} ${size_z}"/></geometry>
+        <material name="${material}"/>
+      </visual>
+      <collision>
+        <origin xyz="${x} ${y} ${z}"/>
+        <geometry><box size="${size_x} ${size_y} ${size_z}"/></geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+
+  <xacro:macro name="pedestal">
+    <link name="pedestal_base"/>
+
+    <xacro:solid_box name="floor_plate"
+      size_x="${floor_plate_x}" size_y="${floor_plate_y}" size_z="${floor_plate_z}"
+      x="${floor_plate_x_center}" y="0" z="${floor_plate_z/2}" material="pedestal_steel"/>
+    <joint name="pedestal_base-floor_plate" type="fixed">
+      <parent link="pedestal_base"/>
+      <child link="floor_plate"/>
+    </joint>
+
+    <xacro:solid_box name="column"
+      size_x="${column_side}" size_y="${column_side}" size_z="${column_height}"
+      x="0" y="0" z="${floor_plate_z + column_height/2}" material="pedestal_steel"/>
+    <joint name="pedestal_base-column" type="fixed">
+      <parent link="pedestal_base"/>
+      <child link="column"/>
+    </joint>
+
+    <xacro:solid_box name="top_plate"
+      size_x="${top_plate_side}" size_y="${top_plate_side}" size_z="${top_plate_z}"
+      x="0" y="0" z="${floor_plate_z + column_height + top_plate_z/2}" material="pedestal_steel"/>
+    <joint name="pedestal_base-top_plate" type="fixed">
+      <parent link="pedestal_base"/>
+      <child link="top_plate"/>
+    </joint>
+
+    <xacro:solid_box name="controller"
+      size_x="${controller_x}" size_y="${controller_y}" size_z="${controller_z}"
+      x="${controller_x_center}" y="0" z="${floor_plate_z + controller_z/2}" material="controller_dark"/>
+    <joint name="pedestal_base-controller" type="fixed">
+      <parent link="pedestal_base"/>
+      <child link="controller"/>
+    </joint>
+  </xacro:macro>
+
+</robot>
