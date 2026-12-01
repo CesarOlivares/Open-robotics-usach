@@ -10,7 +10,7 @@
 #     3. bringup_launch.py headless + scripts/prueba_integracion.py
 # Tarda ~10–15 min la primera vez (descarga Gazebo).
 #
-# Uso:  ./scripts/prueba_en_limpio.sh            (desde Evaluacion1_version_Hexapodo/)
+# Uso:  ./scripts/prueba_en_limpio.sh            (desde Evaluacion_2/)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"

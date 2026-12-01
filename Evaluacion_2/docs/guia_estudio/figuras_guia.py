@@ -5,7 +5,7 @@ Figuras de la guía de estudio, calculadas con el código real del proyecto.
 Usa kinematics.py, gait.py y robot_model.py (no necesitan ROS corriendo, solo
 el workspace con source) y el URDF generado con xacro.
 
-Uso, desde Evaluacion1_version_Hexapodo/:
+Uso, desde Evaluacion_2/:
     source install/setup.bash
     python3 docs/guia_estudio/figuras_guia.py
 Deja los PNG en docs/guia_estudio/figures/.

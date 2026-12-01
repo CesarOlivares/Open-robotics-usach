@@ -64,7 +64,7 @@ todo lo de `src/` y deja el resultado en `install/`. `source
 install/setup.bash` le dice a la terminal dónde están los paquetes.
 
 ```
-Evaluacion1_version_Hexapodo/
+Evaluacion_2/
 ├── src/
 │   ├── hexapod_description/   EL CUERPO: cómo es el robot (URDF/xacro)
 │   ├── hexapod_control/       EL CEREBRO: cinemática, marcha, teleoperación

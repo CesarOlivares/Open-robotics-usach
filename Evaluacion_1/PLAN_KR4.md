@@ -1,0 +1,157 @@
+# Plan de trabajo: Evaluación 1 con el KUKA KR 4 R600
+
+| | |
+|---|---|
+| Asignatura | Open Robotics, 2° semestre 2026 |
+| Estudiante | Cesar Olivares Lavalovich |
+| Profesor | José Pascal |
+| Ubicación | `~/Open_robotics/Evaluacion_1/`, rama `main` |
+| Robot | KUKA KR 4 R600 (familia KR AGILUS), sobre pedestal con controlador KR C5 micro |
+| Fecha del plan | 1 dic 2026 |
+
+## Por qué cambia la Evaluación 1
+
+El profesor pidió que el brazo sea **un modelo real de la industria, montado sobre su plataforma**. Octavius era un diseño propio, así que no cumple. Se reemplaza por el KUKA KR 4 R600. Es el mismo brazo que se usa en otro ramo para la interfaz visual, y KUKA publica su modelo oficial para ROS 2 Jazzy.
+
+La pauta no cambia: los requisitos R1 a R14 del [plan de Octavius](PLAN_DE_TRABAJO.md#2-trazabilidad-de-requerimientos) siguen siendo la lista que hay que cumplir. Lo que cambia es el robot.
+
+## Punto de partida
+
+**Material oficial del robot**, copiado sin cambios en [`referencias_kuka/`](referencias_kuka/ORIGEN.md):
+
+- URDF, mallas visuales y de colisión, inercias y límites por eje del repositorio oficial de KUKA (Apache-2.0).
+- Hoja de datos V6.1 del fabricante.
+- Visor 3D para estudiar el brazo: <https://claude.ai/artifact/CTLnF2co72gEU8Boiuz3eF>.
+
+**Lo que ya existe de Octavius** (código probado, con tests). Se reutiliza todo lo que no dependa de la forma del robot.
+
+## Evaluación: qué se conserva, qué cambia y qué se elimina
+
+### Modelo (`src/octavius_description/`) → se reemplaza por `kr4_description`
+
+| Archivo de Octavius | Qué pasa | Motivo |
+|---|---|---|
+| `octavius.urdf.xacro`, `arm.xacro`, `octavius_params.xacro`, `macros/inertial.xacro` | **Se elimina** | La geometría, las inercias y los límites vienen del modelo oficial de KUKA. No se inventa nada |
+| `gripper.xacro` | **Se adapta** | La pinza se monta en la brida (`flange`) del KUKA, con sus medidas propias |
+| `sensors.xacro` | **Se adapta** | Mismos plugins (cámara e IMU); cambian los links padre y las posiciones |
+| `ros2_control.xacro` | **Se adapta** | 6 juntas `joint_1` a `joint_6` más la pinza. Interfaz de posición, igual que antes |
+| `display.launch.py`, `display.rviz` | **Se adaptan y renombran** | Nuevo nombre `display_launch.py`, al estilo de clases |
+| — | **Nuevo**: `kr4_r600.xacro` | Macro oficial copiada, con `package_name` apuntando al paquete propio |
+| — | **Nuevo**: `pedestal.xacro` | Pedestal y KR C5 micro. No existen en el repositorio de KUKA; se modelan con primitivas y medidas reales |
+| — | **Nuevo**: `meshes/` | `.dae` visuales y `.stl` de colisión oficiales (3,6 MB) |
+
+### Simulación y control (`src/octavius_bringup/`) → se renombra a `kr4_bringup`
+
+| Archivo | Qué pasa | Detalle |
+|---|---|---|
+| `arm_logic.py` | **Se conserva**, con un cambio | Ya es genérico: lee las juntas desde el YAML y los límites desde el URDF. Hay que cambiar el *home*: hoy vuelve a 0, y en el KUKA el home es (0°, −90°, 90°, 0°, 0°, 0°). Con todo en 0, el brazo queda estirado y horizontal |
+| `arm_commander.py`, `keyboard_teleop.py` | **Se conservan** | Cambian solo los tópicos (`/octavius/...` → `/kr4/...`) y las teclas (6 ejes en vez de 5) |
+| `teleop.yaml` | **Se reescribe** | Joystick → A1 y A2. Teclado → A3, A4, A5, A6 y pinza. Velocidades limitadas muy por debajo de las del robot real (336 a 800 °/s) |
+| `controllers.yaml` | **Se adapta** | `arm_controller` con `joint_1` a `joint_6` |
+| `gz_bridge.yaml` | **Se adapta** | Tópicos con el prefijo `/kr4/` |
+| `gazebo.launch.py`, `bringup.launch.py`, `microros_agent.launch.py` | **Se adaptan y renombran** | A `*_launch.py`. Además, Gazebo tiene que encontrar las mallas (ver riesgo 1) |
+| `workcell.sdf` | **Se adapta** | Celda con mesa de trabajo al alcance del brazo (radio 601 mm desde A2) |
+| `test/` | **Se adaptan** | Los tests de `arm_logic` y de consistencia de configuración pasan a 6 ejes y al nuevo home |
+
+### Resto de la carpeta
+
+| Elemento | Qué pasa |
+|---|---|
+| `firmware/octavius_joystick/` | Se renombra a `kr4_joystick`. Cambian el tópico y el nombre del nodo; el circuito es el mismo |
+| `scripts/` (prueba de integración, prueba en limpio, zip) | Se adaptan a los nombres nuevos |
+| `README.md`, `DOCUMENTACION.md`, `docs/` | Se reescriben para el KR 4. Se conserva lo que vale para cualquier brazo (ros2_control, bridge, micro-ROS, circuito del joystick) |
+| `presentacion/` | Nueva presentación Beamer con la misma plantilla USACH |
+| `PLAN_DE_TRABAJO.md` | Queda como registro histórico de Octavius |
+| Octavius completo | Antes de borrarlo se marca con el tag `octavius-final`, así queda recuperable en git |
+
+## Decisiones propuestas (confirmar antes de la fase 1)
+
+| # | Decisión | Propuesta |
+|---|---|---|
+| D1 | Nombres de los paquetes | `kr4_description` y `kr4_bringup`. Modelo principal `robot.xacro` y launch `*_launch.py`, al estilo de clases |
+| D2 | Herramienta en la brida | Pinza de 2 dedos genérica, hecha con primitivas. Mantiene el control de la garra con teclado y sirve de soporte para la cámara |
+| D3 | Plataforma | Pedestal de acero de unos 0,6 m con placa para la huella de 179 × 179 mm, y el KR C5 micro (300 × 134 × 392 mm) montado en el pedestal. Todo fijo al mundo |
+| D4 | Mando | Joystick (ESP32): A1 y A2. Teclado: A3 a A6 y pinza. Tecla `h`: home de KUKA |
+| D5 | Octavius | Tag `octavius-final` y se elimina de `Evaluacion_1/` |
+
+## Fases
+
+Cada fase termina con una verificación concreta y un commit en `main`. No se pasa a la siguiente sin cumplir el criterio de "Hecho cuando".
+
+### Fase 0: Preparación
+
+- Crear el tag `octavius-final`.
+- Crear los paquetes vacíos `kr4_description` (ament_cmake) y `kr4_bringup` (ament_python). Este último se obtiene renombrando `octavius_bringup` con `git mv` para conservar su historia.
+- Borrar `octavius_description`.
+- **Hecho cuando:** `colcon build` compila los dos paquetes sin errores.
+
+### Fase 1: Modelo del KR 4 sobre su pedestal, en RViz (R2, R3, R4, R5)
+
+- Copiar la macro y las mallas oficiales al paquete. Crear `robot.xacro` con `world → pedestal → base_link`.
+- Agregar `pedestal.xacro` con el pedestal y el KR C5 micro.
+- `display_launch.py` con `robot_state_publisher`, `joint_state_publisher_gui` y RViz (RobotModel y TF).
+- **Hecho cuando:**
+  - `check_urdf` pasa.
+  - Los 6 sliders respetan los rangos de la hoja de datos.
+  - En HOME, el TCP queda en (385, 0, 640) mm sobre `base_link`, igual que en el visor.
+
+### Fase 2: Pinza y sensores (R7)
+
+- Pinza de 2 dedos montada en `flange`.
+- Cámara RGB en la pinza (eye-in-hand) e IMU en la muñeca, con los mismos plugins de Gazebo que Octavius.
+- **Hecho cuando:** el árbol TF muestra `tool0 → pinza → camera_optical_link`, y RViz dibuja la pinza alineada con la brida.
+
+### Fase 3: Gazebo y ros2_control (R6, R8 parcial)
+
+- Bloque `<ros2_control>` con `gz_ros2_control` para `joint_1`…`joint_6` y la pinza.
+- `controllers.yaml` con las juntas nuevas.
+- Celda de trabajo y spawn del robot fijo al mundo.
+- **Hecho cuando:**
+  - El brazo aparece sobre el pedestal y se mantiene en HOME 60 s sin caerse ni vibrar.
+  - Los tres controladores quedan activos.
+  - Cámara e IMU publican: verificar con `ros2 topic hz`.
+
+### Fase 4: Teleoperación con teclado (R8)
+
+- Adaptar `teleop.yaml`, el home de `arm_logic.py` y el mapa de teclas.
+- Actualizar los tests unitarios.
+- **Hecho cuando:**
+  - Cada tecla mueve su eje en Gazebo y en RViz.
+  - `h` vuelve a (0, −90, 90, 0, 0, 0).
+  - `colcon test` pasa.
+
+### Fase 5: micro-ROS con ESP32 y joystick (R9)
+
+- Firmware `kr4_joystick` (tópico `/kr4/joystick`).
+- Launch del agente.
+- **Hecho cuando:** publicar el tópico a mano mueve A1 y A2. Con la placa conectada, el joystick hace lo mismo.
+
+### Fase 6: Lanzamiento único y entrega reproducible (R10, R11, R14)
+
+- `bringup_launch.py` con argumentos.
+- Prueba de integración y prueba en un PC limpio (Docker).
+- `make_release.sh` para generar el zip.
+- **Hecho cuando:**
+  - Un comando levanta todo.
+  - La prueba en limpio pasa completa.
+  - El zip compila en una carpeta nueva.
+
+### Fase 7: Documentación y presentación (R12, R13)
+
+- README y `DOCUMENTACION.md` del KR 4: ficha técnica, cadena cinemática y origen del modelo con su licencia.
+- Tutorial en PDF y editable.
+- Presentación Beamer USACH de 15 minutos o menos.
+- **Hecho cuando:** el checklist de la pauta queda completo.
+
+### Fase 8 (opcional, solo con el núcleo terminado)
+
+- Demostración de movimiento PTP sincronizado con override, como en el visor.
+- MoveIt usando `kuka_kr_moveit_config`.
+- Puente hacia la interfaz visual del otro ramo, reutilizando `kr4_description`.
+
+## Riesgos conocidos
+
+1. **Mallas en Gazebo.** Las rutas `package://` necesitan que Gazebo conozca la carpeta `share` del paquete. Se resuelve con un *environment hook* (`GZ_SIM_RESOURCE_PATH`) en `kr4_description`. Se prueba en la fase 3, antes de seguir.
+2. **Física del brazo pesado.** El brazo pesa unos 26 kg, con torques de hasta 119 N·m. Con la interfaz de posición de `gz_ros2_control` no debería haber problema, pero hay que vigilar vibraciones y juntas trabadas en los topes. Para eso existe `limit_margin` en `teleop.yaml`.
+3. **Convención de signos de KUKA.** A1 positivo gira en sentido horario visto desde arriba. El URDF oficial ya la respeta; no hay que invertir ejes.
+4. **Licencias.** Las mallas y la cinemática son de KUKA bajo Apache-2.0. Hay que conservar el aviso de licencia y citarlo en la documentación.

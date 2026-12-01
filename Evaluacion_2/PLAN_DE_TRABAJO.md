@@ -5,8 +5,8 @@
 | Asignatura | Open Robotics — 2° semestre 2026 |
 | Estudiante | Cesar Olivares Lavalovich |
 | Profesor | José Pascal |
-| Ubicación | `~/Open_robotics/Evaluacion1_version_Hexapodo/` |
-| Relación con la entrega oficial | **Proyecto paralelo.** La entrega oficial de la Evaluación 1 sigue siendo el brazo Octavius (`Evaluacion_1/`, que no se modifica) |
+| Ubicación | `~/Open_robotics/Evaluacion_2/` |
+| Relación con la entrega oficial | **Entrega de la Evaluación 2** (desde el 1 dic 2026). Se planificó como proyecto paralelo de la Evaluación 1; el texto de abajo conserva ese origen |
 
 > Plan aprobado al inicio y ejecutado etapa por etapa. Se mantiene como registro, con el estado de cada etapa al día (§6). Lo que se hizo y se midió en cada etapa está en [`DOCUMENTACION.md`](DOCUMENTACION.md); el informe técnico, en [`docs/informe/informe.pdf`](docs/informe/informe.pdf).
 
@@ -257,7 +257,7 @@ Esto ya limita bastante la geometría: patas largas y abiertas no son viables co
 ## 5. Estructura del repositorio
 
 ```
-Evaluacion1_version_Hexapodo/
+Evaluacion_2/
 ├── README.md · INICIO_RAPIDO.md · PLAN_DE_TRABAJO.md · DOCUMENTACION.md · instalar.sh
 ├── src/
 │   ├── hexapod_description/   modelo: urdf/ (hexapod.xacro, hexapod_params.xacro ★, leg.xacro,

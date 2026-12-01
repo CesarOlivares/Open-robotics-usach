@@ -6,7 +6,7 @@ Requisito: **Ubuntu 24.04 con ROS 2 Jazzy** instalado
 ## 1. Instalar y compilar (un comando)
 
 ```bash
-cd Evaluacion1_version_Hexapodo
+cd Evaluacion_2
 ./instalar.sh              # o ./instalar.sh --test para correr además los tests
 ```
 
@@ -18,7 +18,7 @@ ros2_control, …) y compila con `colcon`.
 En **cada terminal nueva**:
 
 ```bash
-cd Evaluacion1_version_Hexapodo
+cd Evaluacion_2
 source install/setup.bash
 ```
 
