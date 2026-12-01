@@ -17,6 +17,7 @@ import sys
 import time
 
 import rclpy
+from rclpy.parameter import Parameter
 from sensor_msgs.msg import JointState, Joy
 
 ARM = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6']
@@ -25,7 +26,11 @@ HOME = [0.0, -math.pi / 2, math.pi / 2, 0.0, 0.0, 0.0]
 TOLERANCE = 0.05   # rad (≈ 2,9°); para la pinza, la décima parte en m
 
 rclpy.init()
-node = rclpy.create_node('fase4_test')
+# Reloj de la simulación: arm_commander integra el joystick en tiempo
+# simulado. Si el PC no alcanza el tiempo real (como un contenedor sin GPU),
+# medir 2 s en el reloj del PC daría menos de 2 s de simulación.
+node = rclpy.create_node(
+    'fase4_test', parameter_overrides=[Parameter('use_sim_time', value=True)])
 state = {}
 node.create_subscription(JointState, '/joint_states',
                          lambda m: state.update(zip(m.name, m.position)), 10)
@@ -61,7 +66,9 @@ def key(axes, buttons=(0, 0), times=1):
 
 
 def joystick(axes, seconds, rate=20):
-    for _ in range(int(seconds * rate)):
+    """Publica a `rate` Hz durante `seconds` segundos de tiempo SIMULADO."""
+    start = node.get_clock().now()
+    while (node.get_clock().now() - start).nanoseconds * 1e-9 < seconds:
         js.publish(Joy(axes=list(axes)))
         spin(1.0 / rate)
 
