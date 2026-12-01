@@ -17,14 +17,14 @@ import os
 
 from setuptools import find_packages, setup
 
-package_name = 'octavius_bringup'
+package_name = 'kr4_bringup'
 
 setup(
     name=package_name,
     version='0.1.0',
     packages=find_packages(exclude=['test']),
     # Archivos que no son código Python: se copian a
-    # install/octavius_bringup/share/octavius_bringup/<carpeta>.
+    # install/kr4_bringup/share/kr4_bringup/<carpeta>.
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
@@ -38,7 +38,7 @@ setup(
     maintainer='Cesar Olivares Lavalovich',
     maintainer_email='228733522+CesarOlivares@users.noreply.github.com',
     description='Simulación en Gazebo, ros2_control, teleoperación y micro-ROS '
-                'del brazo Octavius.',
+                'del brazo KUKA KR 4 R600.',
     license='Apache-2.0',
     extras_require={
         'test': [
@@ -47,8 +47,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'arm_commander = octavius_bringup.arm_commander:main',
-            'keyboard_teleop = octavius_bringup.keyboard_teleop:main',
+            'arm_commander = kr4_bringup.arm_commander:main',
+            'keyboard_teleop = kr4_bringup.keyboard_teleop:main',
         ],
     },
 )

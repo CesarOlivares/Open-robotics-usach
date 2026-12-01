@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>octavius_bringup</name>
+  <name>kr4_bringup</name>
   <version>0.1.0</version>
-  <description>Simulación en Gazebo, ros2_control, teleoperación y micro-ROS del brazo Octavius.</description>
+  <description>Simulación en Gazebo, ros2_control, teleoperación y micro-ROS del brazo KUKA KR 4 R600.</description>
   <maintainer email="228733522+CesarOlivares@users.noreply.github.com">Cesar Olivares Lavalovich</maintainer>
   <license>Apache-2.0</license>
 
   <!-- Modelo del robot -->
-  <exec_depend>octavius_description</exec_depend>
+  <exec_depend>kr4_description</exec_depend>
   <exec_depend>xacro</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
 

@@ -23,12 +23,12 @@ Incluye:
 
 El teclado NO se lanza aquí: necesita leer una terminal, así que se abre
 aparte (igual que teleop_twist_keyboard en la documentación oficial):
-    ros2 run octavius_bringup keyboard_teleop
+    ros2 run kr4_bringup keyboard_teleop
 
 Uso:
-    ros2 launch octavius_bringup bringup.launch.py
-    ros2 launch octavius_bringup bringup.launch.py use_microros:=true
-    ros2 launch octavius_bringup bringup.launch.py use_microros:=true serial_port:=/dev/ttyACM0
+    ros2 launch kr4_bringup bringup.launch.py
+    ros2 launch kr4_bringup bringup.launch.py use_microros:=true
+    ros2 launch kr4_bringup bringup.launch.py use_microros:=true serial_port:=/dev/ttyACM0
 """
 
 import os
@@ -44,7 +44,7 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     """Crea la descripción de lanzamiento completa de Octavius."""
-    bringup_share = get_package_share_directory('octavius_bringup')
+    bringup_share = get_package_share_directory('kr4_bringup')
     teleop_file = os.path.join(bringup_share, 'config', 'teleop.yaml')
 
     simulation = IncludeLaunchDescription(
@@ -68,7 +68,7 @@ def generate_launch_description():
     )
 
     arm_commander = Node(
-        package='octavius_bringup',
+        package='kr4_bringup',
         executable='arm_commander',
         parameters=[teleop_file, {'use_sim_time': True}],
         output='screen',

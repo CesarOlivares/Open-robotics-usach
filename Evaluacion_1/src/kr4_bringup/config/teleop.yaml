@@ -1,5 +1,5 @@
 # Parámetros de teleoperación de Octavius.
-# Los lee el nodo arm_commander (octavius_bringup/arm_commander.py).
+# Los lee el nodo arm_commander (kr4_bringup/arm_commander.py).
 
 arm_commander:
   ros__parameters:

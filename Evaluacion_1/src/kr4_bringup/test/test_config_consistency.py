@@ -25,7 +25,7 @@ import os
 import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
-from octavius_bringup.arm_logic import parse_joint_limits
+from kr4_bringup.arm_logic import parse_joint_limits
 import pytest
 import xacro
 import yaml
@@ -40,7 +40,7 @@ def load_yaml(name):
 
 @pytest.fixture(scope='module')
 def urdf_root():
-    xacro_file = os.path.join(get_package_share_directory('octavius_description'),
+    xacro_file = os.path.join(get_package_share_directory('kr4_description'),
                               'urdf', 'octavius.urdf.xacro')
     doc = xacro.process_file(xacro_file,
                              mappings={'controllers_file': '/tmp/controllers.yaml'})

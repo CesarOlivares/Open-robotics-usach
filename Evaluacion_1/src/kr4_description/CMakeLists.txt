@@ -1,14 +1,14 @@
 cmake_minimum_required(VERSION 3.8)
-project(octavius_description)
+project(kr4_description)
 
 # Paquete solo de descripción: no compila código, solo instala archivos.
 find_package(ament_cmake REQUIRED)
 
-# Instala el modelo, los launch y la configuración de RViz en
-# install/octavius_description/share/octavius_description/, que es donde
-# los busca get_package_share_directory() y $(find octavius_description).
+# Instala el modelo, las mallas, los launch y la configuración de RViz en
+# install/kr4_description/share/kr4_description/, que es donde los busca
+# get_package_share_directory() y $(find kr4_description).
 install(
-  DIRECTORY urdf launch rviz
+  DIRECTORY urdf meshes launch rviz
   DESTINATION share/${PROJECT_NAME}
 )
 

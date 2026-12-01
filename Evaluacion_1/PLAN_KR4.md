@@ -78,12 +78,13 @@ La pauta no cambia: los requisitos R1 a R14 del [plan de Octavius](PLAN_DE_TRABA
 
 Cada fase termina con una verificación concreta y un commit en `main`. No se pasa a la siguiente sin cumplir el criterio de "Hecho cuando".
 
-### Fase 0: Preparación
+### Fase 0: Preparación ✅ (1 dic 2026)
 
 - Crear el tag `octavius-final`.
 - Crear los paquetes vacíos `kr4_description` (ament_cmake) y `kr4_bringup` (ament_python). Este último se obtiene renombrando `octavius_bringup` con `git mv` para conservar su historia.
 - Borrar `octavius_description`.
 - **Hecho cuando:** `colcon build` compila los dos paquetes sin errores.
+- **Resultado:** `colcon build` compila los dos paquetes. `test_arm_logic.py` pasa (10/10). Los 5 tests de `test_config_consistency.py` que procesan el URDF fallan hasta la fase 1, que trae el modelo. Los nodos y launch de `kr4_bringup` conservan por ahora los tópicos y nombres de Octavius; se adaptan en las fases 3 a 5.
 
 ### Fase 1: Modelo del KR 4 sobre su pedestal, en RViz (R2, R3, R4, R5)
 

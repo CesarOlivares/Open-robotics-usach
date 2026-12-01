@@ -29,9 +29,9 @@ Secuencia:
     6. RViz muestra el modelo, la TF y la imagen de la cámara.
 
 Uso:
-    ros2 launch octavius_bringup gazebo.launch.py
-    ros2 launch octavius_bringup gazebo.launch.py use_rviz:=false
-    ros2 launch octavius_bringup gazebo.launch.py headless:=true
+    ros2 launch kr4_bringup gazebo.launch.py
+    ros2 launch kr4_bringup gazebo.launch.py use_rviz:=false
+    ros2 launch kr4_bringup gazebo.launch.py headless:=true
 """
 
 import os
@@ -54,8 +54,8 @@ TABLE_HEIGHT = '0.75'
 
 def generate_launch_description():
     """Crea la descripción de lanzamiento de la simulación en Gazebo."""
-    description_share = get_package_share_directory('octavius_description')
-    bringup_share = get_package_share_directory('octavius_bringup')
+    description_share = get_package_share_directory('kr4_description')
+    bringup_share = get_package_share_directory('kr4_bringup')
 
     xacro_file = os.path.join(description_share, 'urdf', 'octavius.urdf.xacro')
     controllers_file = os.path.join(bringup_share, 'config', 'controllers.yaml')
