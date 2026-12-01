@@ -1,0 +1,73 @@
+%======================================================== INTRODUCCIÓN
+\seccion{Para qué es esta guía}
+
+En clases aprendimos a describir un robot con xacro, a ubicarlo en el mundo y a
+moverlo publicando una posición en un topic. Eso alcanza para un brazo, donde
+basta con mandar un ángulo a cada articulación de vez en cuando. Un hexápodo,
+en cambio, tiene 18 articulaciones que deben moverse coordinadas todo el tiempo:
+si una pata se atrasa, el cuerpo cae. Nadie puede teclear 18 ángulos cincuenta
+veces por segundo, así que \textbf{el robot necesita un nodo que los calcule
+solo, en un ciclo que no se detiene}. Esta guía explica ese nodo y lo que lo
+rodea: la matemática que usa, cómo se comunica con el resto y el código que lo
+implementa.
+
+\begin{destacado}[title={La respuesta corta a «¿cómo se mueve sin dejar la tecla apretada?»}]
+El teclado no manda posiciones: manda una \textbf{velocidad} (por ejemplo,
+«avanza a 4~cm/s») y la repite 10 veces por segundo aunque no toques nada.
+\texttt{gait\_node} guarda la última velocidad que recibió. Con un
+\textbf{temporizador propio de 50~Hz}, calcula dónde debe estar cada pie en ese
+instante, convierte esas posiciones en 18 ángulos y los publica. El
+temporizador lo dispara \texttt{rclpy.spin()}, que es el bucle infinito que
+estabas buscando: ROS sí tiene un \texttt{main}, solo que el bucle lo esconde
+\texttt{spin}. Si la velocidad deja de llegar durante 0,5~s, el nodo la toma
+como cero y el robot se detiene.
+\end{destacado}
+
+\subsec{Cómo está ordenada}
+
+La guía avanza de lo conocido a lo nuevo, en cinco partes (de la 0 a la IV) y un cierre:
+
+\begin{itemize}[leftmargin=4.6em,labelwidth=4.2em]
+  \item[\textbf{\color{Orange}Parte 0.}] \textbf{Repaso de ROS\,2 a nivel código.} Qué es un paquete, un nodo, un
+  ejecutable y un topic, y cómo se escribe en Python un publicador, un suscriptor
+  y un temporizador. Parte desde MQTT, que ya conoces.
+  \item[\textbf{\color{Orange}Parte I.}] \textbf{Estado del arte.} La matemática: cómo es una pata, la cinemática
+  directa e inversa, los marcos de referencia y la marcha trípode.
+  \item[\textbf{\color{Orange}Parte II.}] \textbf{Lógica de implementación.} El grafo completo de nodos y topics
+  (quién publica y quién se suscribe a qué), el ciclo de 50~Hz, la máquina de
+  estados del arranque y el orden en que el launch levanta todo.
+  \item[\textbf{\color{Orange}Parte III.}] \textbf{El código.} Los archivos en el orden en que corre un dato: de la
+  tecla al ángulo del servo, con el número de línea real de cada fragmento.
+  \item[\textbf{\color{Orange}Parte IV.}] \textbf{Demostraciones.} Seis ejercicios para correr cada pieza por
+  separado: una pata sola, la IK en Python, la marcha sin ROS, mover el robot a
+  mano y caminar con un comando.
+\end{itemize}
+
+Todos los números, nombres y fragmentos de código salen del repositorio tal como
+está en la rama \texttt{hexapodo}. Los fragmentos se cargan directo desde los
+archivos de \texttt{src/}, así que el número de línea que aparece a la izquierda
+es el del archivo real. El grafo de topics y las demostraciones se midieron con
+la simulación corriendo el 29 y 30 de noviembre de 2026 (detalles en
+\texttt{NOTAS\_MEDICIONES.md}, en esta misma carpeta).
+
+\subsec{El mapa en una figura}
+
+La figura~\ref{fig:mapa} es la idea entera. Arriba, alguien pide una velocidad.
+Al medio, \texttt{gait\_node} la transforma en ángulos. Abajo, ros2\_control y
+Gazebo mueven las articulaciones y devuelven lo que midieron. El resto de la
+guía es abrir cada una de estas cajas.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\begin{tikzpicture}[node distance=7mm and 6mm]
+  \node[caja=3.6cm] (pide) {\textbf{Quién manda}\\ teclado o joystick};
+  \node[caja=3.6cm, right=20mm of pide] (piensa) {\textbf{gait\_node}\\ velocidad $\to$ pies $\to$ ángulos};
+  \node[caja=3.6cm, right=20mm of piensa] (mueve) {\textbf{ros2\_control + Gazebo}\\ ángulos $\to$ movimiento};
+  \draw[flecha] (pide) -- node[above,font=\scriptsize\ttfamily]{Twist} node[below,font=\scriptsize]{10–20 Hz} (piensa);
+  \draw[flecha] (piensa) -- node[above,font=\scriptsize\ttfamily]{18 ángulos} node[below,font=\scriptsize]{50 Hz} (mueve);
+  \draw[flecha] (mueve.south) -- ++(0,-7mm) -| node[pos=0.25,below,font=\scriptsize]{ángulos medidos (\texttt{/joint\_states}), solo al partir} (piensa.south);
+\end{tikzpicture}}
+\caption{El sistema en tres cajas. La velocidad va hacia la derecha, y la medición
+vuelve hacia \texttt{gait\_node} solo una vez, para saber desde dónde partir.}
+\label{fig:mapa}
+\end{figure}

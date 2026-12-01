@@ -1,0 +1,251 @@
+%======================================================== PARTE II: LÓGICA
+\seccion{Parte II. Lógica de implementación}
+
+Con la matemática lista, falta repartirla en programas que se hablen entre sí.
+Esta parte muestra el sistema completo: qué nodos corren, por qué topic pasa cada
+dato y en qué orden se hace cada cosa. Los nodos de la simulación y sus topics se
+midieron con la simulación corriendo, usando \texttt{ros2 node list} y
+\texttt{ros2 topic info -v}. \texttt{joy\_to\_twist} se midió aparte, corriendo
+solo. \texttt{keyboard\_teleop} y la ESP32 se dibujan según el código, porque no
+se pudieron lanzar en esa sesión (el teclado necesita una terminal interactiva y
+la placa aún no está).
+
+\subsec{El grafo de nodos y topics}
+
+La figura~\ref{fig:grafo} es el mapa de comunicación del proyecto. Los óvalos
+son nodos; los rectángulos, topics. Una flecha de un nodo a un topic significa
+que el nodo publica ahí; de un topic a un nodo, que el nodo se suscribe.
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\small]
+  % --- quien manda
+  \node[nodohw] (esp) at (0,0) {/hexapod\_joystick\\[-1pt]\footnotesize\normalfont ESP32 + agente micro-ROS};
+  \node[topico] (tjoy) at (4.2,0) {/hexapod/joystick\\ \scriptsize sensor\_msgs/Joy · 20 Hz};
+  \node[nodo] (j2t) at (8.0,0) {/joy\_to\_twist};
+  \node[nodo] (kb) at (0,-2.4) {/keyboard\_teleop};
+  \node[topico] (tcmd) at (8.0,-2.4) {/hexapod/cmd\_vel\\ \scriptsize geometry\_msgs/Twist · 10–20 Hz};
+  % --- el cerebro
+  \node[nodo,fill=Orange!15,draw=Orange,text=Orange!70!black,minimum height=11mm] (gait) at (12.6,-2.4) {/gait\_node};
+  \node[topico] (tleg) at (17.4,-2.4) {/legs\_controller/commands\\ \scriptsize std\_msgs/Float64MultiArray · 50 Hz};
+  % --- ros2_control
+  \node[nodo] (leg) at (17.4,-5.0) {/legs\_controller};
+  \node[nodo] (jsb) at (12.6,-5.0) {/joint\_state\_broadcaster};
+  \node[nodogz] (cm) at (15.0,-6.6) {/controller\_manager\\[-1pt]\footnotesize\normalfont corre los dos a 100 Hz};
+  \node[topico] (tjs) at (8.0,-5.0) {/joint\_states\\ \scriptsize sensor\_msgs/JointState · 100 Hz};
+  % --- descripción y TF
+  \node[nodo] (rsp) at (3.0,-6.6) {/robot\_state\_publisher};
+  \node[topico] (trd) at (8.0,-7.6) {/robot\_description\\ \scriptsize std\_msgs/String · una vez};
+  \node[topico] (ttf) at (-0.6,-8.4) {/tf, /tf\_static\\ \scriptsize tf2\_msgs/TFMessage};
+  % --- Gazebo
+  \node[draw=Gris,fill=Gris!10,rounded corners,minimum width=8.6cm,minimum height=11mm,font=\small\bfseries,text=Gris,align=center] (gz) at (15.0,-9.4) {Gazebo (gz sim) + plugin gz\_ros2\_control\\[-1pt]\footnotesize\normalfont física, servos simulados, sensores\\ nodo \texttt{/gz\_ros\_control}: parámetros del plugin};
+  \node[nodo] (br) at (8.0,-10.6) {/ros\_gz\_bridge};
+  \node[topico] (tsen) at (3.0,-11.6) {/hexapod/imu · /hexapod/camera/image\\ /hexapod/camera/camera\_info · /hexapod/odom\\ \scriptsize 100 · 15 · 15 · 50 Hz};
+  \node[topico] (tclk) at (12.6,-11.6) {/clock\\ \scriptsize rosgraph\_msgs/Clock};
+  % --- flechas: publicar
+  \draw[flecha,dashed,color=Orange] (esp) -- (tjoy);
+  \draw[flecha] (tjoy) -- (j2t);
+  \draw[flecha] (j2t) -- (tcmd);
+  \draw[flecha] (kb) -- (tcmd);
+  \draw[flecha] (tcmd) -- (gait);
+  \draw[flecha,very thick,color=Orange] (gait) -- (tleg);
+  \draw[flecha] (tleg) -- (leg);
+  \draw[flecha] (jsb) -- (tjs);
+  \draw[flecha] (tjs) -- node[left,font=\scriptsize,pos=0.4]{solo al partir} (gait);
+  \draw[flecha] (tjs) -| (rsp);
+  \draw[flecha] (rsp) |- (trd);
+  \draw[flecha] (rsp) -- (ttf);
+  \draw[flecha] (trd) -| ([xshift=-6mm]cm.south);
+  \draw[flecha] (br) -| ([xshift=-4mm]ttf.south);
+  \draw[flecha] (br) -- (tsen);
+  \draw[flecha] (br) -- (tclk);
+  % --- flechas que no son topics
+  \draw[-{Stealth},thick,densely dotted,color=Gris] (leg) -- node[right,font=\scriptsize,align=left]{escribe\\ posición} ([xshift=24mm]gz.north);
+  \draw[-{Stealth},thick,densely dotted,color=Gris] ([xshift=-14mm]gz.north) -- node[left,font=\scriptsize,align=right]{lee posición,\\ velocidad, torque} (jsb);
+  \draw[-{Stealth},thick,densely dotted,color=Gris] (gz.west) -| node[pos=0.2,above,font=\scriptsize]{gz-transport} (br.north);
+  \draw[thick,densely dotted,color=Gris] (cm) -- (leg);
+  \draw[thick,densely dotted,color=Gris] (cm) -- (jsb);
+  % --- leyenda
+  \node[draw=LightGray,fill=white,align=left,font=\scriptsize,anchor=north west] at (15.0,0.9) {%
+    \tikz\draw[flecha](0,0)--(0.6,0); publica / se suscribe (topic de ROS)\\
+    \tikz\draw[-{Stealth},thick,densely dotted,color=Gris](0,0)--(0.6,0); acceso directo, sin topic\\
+    \tikz\draw[flecha,dashed,color=Orange](0,0)--(0.6,0); no probado con la placa};
+\end{tikzpicture}}
+\caption{Grafo medido con \texttt{gazebo\_launch.py} (\texttt{headless:=true use\_rviz:=false}); \texttt{joy\_to\_twist}, medido aparte; \texttt{keyboard\_teleop} y la ESP32, según el código.
+En naranjo, el camino principal: \texttt{gait\_node} publica los ángulos que mueven
+el robot. La rama de la ESP32 y los dos nodos de mando (\texttt{keyboard\_teleop},
+\texttt{joy\_to\_twist}) se lanzan aparte. No se dibujan \texttt{/rosout},
+\texttt{/parameter\_events}, \texttt{/diagnostics}, \texttt{/dynamic\_joint\_states}
+ni los topics internos de \texttt{controller\_manager}. \texttt{/clock} llega a
+todos los nodos con \texttt{use\_sim\_time}. RViz, si se abre, se suscribe a
+\texttt{/tf}, \texttt{/robot\_description} y la cámara. Las frecuencias son las
+nominales de la configuración.}
+\label{fig:grafo}
+\end{figure}
+
+La tabla~\ref{tab:topicos} es la misma información ordenada por topic, con lo
+que hace cada uno.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.6cm}Y@{}}
+\toprule
+\textbf{Topic} & \textbf{Publica} & \textbf{Se suscribe} & \textbf{Para qué} \\
+\midrule
+\texttt{/hexapod/joystick} & \texttt{hexapod\_joystick} (ESP32) & \texttt{joy\_to\_twist} & Posición de la palanca en $[-1, 1]$ y el botón \\
+\texttt{/hexapod/cmd\_vel} & \texttt{keyboard\_teleop} o \texttt{joy\_to\_twist} & \texttt{gait\_node} & Velocidad pedida: \texttt{linear.x}, \texttt{linear.y} [m/s] y \texttt{angular.z} [rad/s] \\
+\texttt{/legs\_controller/ commands} & \texttt{gait\_node} & \texttt{legs\_controller} & Los 18 ángulos objetivo [rad], en el orden lf, lm, lr, rf, rm, rr (coxa, fémur, tibia) \\
+\texttt{/joint\_states} & \texttt{joint\_state\_ broadcaster} & \texttt{gait\_node}, \texttt{robot\_state\_ publisher} & Ángulos y velocidades medidos de las 18 articulaciones \\
+\texttt{/robot\_description} & \texttt{robot\_state\_ publisher} & \texttt{controller\_ manager} & El URDF completo en texto. Se publica una vez y queda guardado (\emph{transient local}) \\
+\texttt{/tf}, \texttt{/tf\_static} & \texttt{robot\_state\_ publisher}, \texttt{ros\_gz\_bridge} & (RViz) & Posición de cada link respecto de su padre. El bridge agrega \texttt{odom}$\to$\texttt{base\_link} \\
+\texttt{/clock} & \texttt{ros\_gz\_bridge} & todos los nodos & Tiempo simulado. Con \texttt{use\_sim\_time} los temporizadores siguen este reloj \\
+\texttt{/hexapod/odom} & \texttt{ros\_gz\_bridge} & (scripts de prueba) & Pose real del cuerpo en el mundo, para medir cuánto avanzó \\
+\texttt{/hexapod/imu} & \texttt{ros\_gz\_bridge} & — & Orientación, giro y aceleración del cuerpo \\
+\texttt{/hexapod/camera/...} & \texttt{ros\_gz\_bridge} & (RViz) & Imagen frontal de 640~×~480 y sus parámetros \\
+\bottomrule
+\end{tabularx}
+\caption{Los topics del proyecto. Los sensores se publican, pero ningún nodo de la
+marcha los usa todavía: la marcha camina «a ciegas», sin corregir con la IMU.}
+\label{tab:topicos}
+\end{table}
+
+Del grafo salen tres observaciones que el código solo no muestra:
+
+\begin{itemize}
+  \item \textbf{Un solo nodo mueve el robot.} El único publicador de
+  \texttt{/legs\_controller/commands} es \texttt{gait\_node}. Si dos nodos
+  publicaran ahí, \texttt{legs\_controller} usaría el último mensaje que llegó, y
+  la pata temblaría entre los dos valores. La demostración D4 lo muestra.
+  \item \textbf{\texttt{/robot\_description} la lee \texttt{controller\_manager}, no
+  \texttt{gait\_node}.} \texttt{gait\_node} recibe el URDF como parámetro desde
+  el launch (\texttt{robot\_description} en \texttt{parameters}), y de ahí saca
+  los largos y el montaje de cada pata.
+  \item \textbf{\texttt{legs\_controller} no publica estados.} Lo medido lo
+  publica otro controlador, \texttt{joint\_state\_broadcaster}. Mandar y medir
+  quedan separados.
+\end{itemize}
+
+\subsec{De la tecla al servo, paso a paso}
+
+Este es el recorrido de un dato, desde que presionas \texttt{w} hasta que se
+mueve una articulación. Los tiempos son los nominales.
+
+\begin{enumerate}
+  \item \textbf{Tecla.} \texttt{keyboard\_teleop} lee \texttt{w}, suma 0,02~m/s a $v_x$ y lo guarda en \texttt{self.cmd}.
+  \item \textbf{Twist.} Su temporizador publica \texttt{self.cmd} en \texttt{/hexapod/cmd\_vel}, ahora y cada 100~ms.
+  \item \textbf{Guardar.} En \texttt{gait\_node}, el callback \texttt{on\_cmd\_vel} guarda la velocidad y la hora.
+  \item \textbf{Calcular.} Cada 20~ms, el temporizador de \texttt{gait\_node} llama a \texttt{step()}: avanza la fase, calcula los 6 pies (\texttt{gait.py}) y los convierte en 18 ángulos (IK de \texttt{kinematics.py}).
+  \item \textbf{Publicar.} \texttt{step()} publica los 18 ángulos en \texttt{/legs\_controller/commands}.
+  \item \textbf{Copiar.} Cada 10~ms, \texttt{controller\_manager} corre \texttt{legs\_controller}, que copia el último arreglo a las 18 interfaces de posición.
+  \item \textbf{Mover.} gz\_ros2\_control lleva cada articulación de Gazebo hacia su objetivo, con el torque y la velocidad del MG996R como límite.
+  \item \textbf{Medir.} \texttt{joint\_state\_broadcaster} publica lo que midió en \texttt{/joint\_states}, y \texttt{robot\_state\_publisher} lo transforma en \texttt{/tf}.
+\end{enumerate}
+
+\subsec{El temporizador de 50 Hz por dentro}
+
+\texttt{step()} es la función que corre 50 veces por segundo. Cada vez hace lo
+mismo: mira cuánto tiempo pasó desde que partió y, según eso, decide en qué fase
+está el robot (figura~\ref{fig:step}). Las tres fases forman una máquina de
+estados que solo avanza:
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\small]
+  \node[caja=3.0cm,draw=Gris] (esp) at (0,0) {\textbf{esperando}\\ \footnotesize no publica nada};
+  \node[caja=3.0cm] (rec) at (4.2,0) {\textbf{recoger}\\ \footnotesize $t < 1$ s};
+  \node[caja=3.0cm] (par) at (8.4,0) {\textbf{parar}\\ \footnotesize $1 \le t < 3{,}5$ s};
+  \node[caja=3.0cm,draw=Orange] (pie) at (12.6,0) {\textbf{de pie / marcha}\\ \footnotesize $t \ge 3{,}5$ s};
+  \draw[flecha] (esp) -- node[above,font=\scriptsize,align=center]{llega el 1.er\\ /joint\_states} (rec);
+  \draw[flecha] (rec) -- (par);
+  \draw[flecha] (par) -- (pie);
+  \node[font=\scriptsize,text=Orange!70!black,above=1mm of pie] {se queda aquí: \texttt{walk()} cada 20 ms};
+  \node[font=\scriptsize,align=center,text width=3.2cm] at (4.2,-1.3) {interpola los \textbf{ángulos} medidos $\to$ patas recogidas};
+  \node[font=\scriptsize,align=center,text width=3.2cm] at (8.4,-1.3) {interpola los \textbf{pies} en línea recta e IK en cada paso: el cuerpo sube};
+  \node[font=\scriptsize,align=center,text width=3.2cm] at (12.6,-1.5) {velocidad $\to$ pies (\texttt{gait.py}) $\to$ IK $\to$ 18 ángulos};
+\end{tikzpicture}}
+\caption{La máquina de estados de \texttt{gait\_node}. $t$ es el tiempo simulado
+desde que llegó el primer \texttt{/joint\_states}. Los tiempos salen de
+\texttt{tuck\_time} (1~s) y \texttt{stand\_time} (2,5~s) en \texttt{gait.yaml}.}
+\label{fig:step}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Esperando.} Al nacer, el nodo no sabe en qué ángulos están los
+  servos. Hasta que no llega un \texttt{/joint\_states} (y el reloj simulado ya
+  corre), \texttt{step()} retorna sin publicar.
+  \item \textbf{Recoger.} Interpola cada ángulo desde el medido hasta el de patas
+  recogidas, con el perfil coseno. El robot sigue apoyado en la batería.
+  \item \textbf{Parar.} Interpola la \emph{posición de los pies}, no los ángulos,
+  desde la postura recogida hasta la de pie, y calcula la IK en cada paso. Así los
+  pies bajan en línea recta y el cuerpo sube derecho.
+  \item \textbf{De pie / marcha.} Llama a \texttt{walk()}: lee la velocidad
+  guardada, avanza la marcha y calcula la IK. Con velocidad cero, la marcha no
+  avanza y publica siempre la misma postura.
+\end{itemize}
+
+La figura~\ref{fig:subida} es el resultado medido en Gazebo: el cuerpo sube de
+47 a 110~mm en las fases recoger y parar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{subida.png}
+\caption{Arranque medido en la simulación (figura del informe técnico, etapa E7).
+Arriba, la altura del cuerpo; abajo, el torque del fémur y la tibia de
+\texttt{lf}. El pico de la tibia al empezar a pararse coincide con el momento en
+que los pies tocan el suelo y empiezan a cargar el cuerpo.}
+\label{fig:subida}
+\end{figure}
+
+\subsec{El orden de arranque del launch}
+
+\texttt{gazebo\_launch.py} no lanza todo a la vez. Si \texttt{gait\_node}
+publicara antes de que exista \texttt{legs\_controller}, los mensajes se
+perderían; si \texttt{legs\_controller} se activara antes de que el robot exista
+en Gazebo, fallaría. El launch encadena los pasos con \texttt{OnProcessExit}: cada
+proceso arranca cuando el anterior terminó
+(\href{https://docs.ros.org/en/jazzy/Tutorials/Intermediate/Launch/Using-Event-Handlers.html}{Using event handlers, docs.ros.org}).
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\small,node distance=4mm]
+  \node[caja=3.7cm,draw=Gris] (a) {Gazebo,\\ robot\_state\_publisher,\\ ros\_gz\_bridge};
+  \node[caja=2.4cm,right=13mm of a] (b) {\texttt{create}\\ \footnotesize pone el robot\\ en el mundo};
+  \node[caja=2.6cm,right=13mm of b] (c) {spawner\\ \texttt{joint\_state\_}\\ \texttt{broadcaster}};
+  \node[caja=2.4cm,right=13mm of c] (d) {spawner\\ \texttt{legs\_controller}};
+  \node[caja=1.8cm,right=13mm of d,draw=Orange] (e) {\texttt{gait\_}\\ \texttt{node}};
+  \draw[flecha] (a) -- node[above,font=\scriptsize]{a la vez} (b);
+  \draw[flecha] (b) -- node[above,font=\scriptsize]{termina} (c);
+  \draw[flecha] (c) -- node[above,font=\scriptsize]{termina} (d);
+  \draw[flecha] (d) -- node[above,font=\scriptsize]{termina} (e);
+\end{tikzpicture}}
+\caption{La cadena de \texttt{OnProcessExit} en \texttt{gazebo\_launch.py}. Los
+spawners son procesos cortos: cargan y activan un controlador en
+\texttt{controller\_manager} y terminan. Su término es la señal para el paso siguiente.}
+\label{fig:launch}
+\end{figure}
+
+\subsec{Lo que protege al robot}
+
+Varias decisiones del diseño existen para que un error no termine con el robot
+en el suelo o con una pata forzada:
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{3.4cm}YY@{}}
+\toprule
+\textbf{Mecanismo} & \textbf{Qué evita} & \textbf{Dónde} \\
+\midrule
+\texttt{cmd\_timeout} (0,5 s) & Que el robot siga caminando si se cae el teclado, el joystick o la conexión & \texttt{gait\_node.current\_cmd} \\
+\texttt{limit\_command} & Pasos más largos que lo que alcanza la pata (\texttt{UnreachableError}) & \texttt{gait.py} \\
+Rampa de aceleración & Tirones cuando la velocidad pedida salta & \texttt{TripodGait.\_ramp} \\
+Volver a casa al parar & Que el robot quede detenido con un pie en el aire & \texttt{TripodGait.\_keep\_walking} \\
+IK con límites & Ángulos fuera del rango del servo & \texttt{kinematics.ik} \\
+Si la IK falla, mantener la pose & Publicar un ángulo imposible & \texttt{gait\_node.walk} \\
+Perfil coseno al pararse & Que los servos salten a la postura de pie y el robot rebote & \texttt{gait\_node.step} \\
+\bottomrule
+\end{tabularx}
+\caption{Medidas de seguridad de la marcha y dónde está cada una.}
+\end{table}

@@ -1,0 +1,221 @@
+%======================================================== PARTE IV: DEMOSTRACIONES
+\seccion{Parte IV. Demostraciones, una pieza a la vez}
+
+Leer el código ayuda, pero lo que fija la idea es correr cada pieza sola y ver
+qué hace. Estas seis demostraciones van de lo más simple (una pata quieta) a lo
+más completo (el robot caminando). Todas parten desde la carpeta
+\texttt{Evaluacion1\_version\_Hexapodo/}, con el workspace compilado y este
+preparativo en cada terminal:
+
+\begin{minted}[linenos=false]{bash}
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+\end{minted}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}clcY@{}}
+\toprule
+& \textbf{Demostración} & \textbf{¿ROS?} & \textbf{Qué aprendes} \\
+\midrule
+D1 & Una pata sola en RViz & sí & Qué es cada ángulo, sin marcha ni física \\
+D2 & La IK en Python & no & Que la cinemática es una función común y corriente \\
+D3 & La marcha en Python & no & Cómo se mueve un pie paso a paso \\
+D4 & Mover el robot a mano & sí & Qué hace \texttt{legs\_controller} sin \texttt{gait\_node} \\
+D5 & Caminar con un comando & sí & El papel del Twist y del \texttt{cmd\_timeout} \\
+D6 & Mirar el sistema vivo & sí & El grafo de la Parte II, en la terminal \\
+\bottomrule
+\end{tabularx}
+\caption{Las demostraciones. D2 a D6 se probaron el 29 y 30 de noviembre de
+2026; D1 necesita interfaz gráfica y no se probó en esa sesión.}
+\end{table}
+
+\subsec{D1. Una pata sola en RViz}
+
+El paquete de descripción trae un banco de prueba con una sola pata montada en
+un soporte fijo (\texttt{leg\_test.xacro}). Sin Gazebo ni controladores:
+\texttt{joint\_state\_publisher\_gui} abre una ventana con un deslizador por
+articulación.
+
+\begin{minted}[linenos=false]{bash}
+ros2 launch hexapod_description display_launch.py model:=leg_test
+\end{minted}
+
+\textbf{Qué hacer.} Mueve solo el deslizador de la coxa y mira la pata girar
+vista desde arriba. Después deja la coxa en cero y prueba el fémur y la tibia:
+con $\theta_2 > 0$ el muslo sube; con $\theta_3 < 0$ la rodilla dobla hacia
+abajo. Pon $\theta_2 = 0{,}252$ y $\theta_3 = -1{,}807$: es la postura de pie de
+la figura~\ref{fig:fkik}.
+
+\textbf{Qué aprendes.} Que la convención de signos del URDF (eje $-y$ en fémur y
+tibia, ver \texttt{leg.xacro}) coincide con la de \texttt{kinematics.py}. Si no
+coincidieran, la IK mandaría la rodilla al revés.
+
+\subsec{D2. La IK en Python, sin ROS}
+
+\texttt{kinematics.py} no importa \texttt{rclpy}, así que se puede usar desde
+cualquier intérprete. Este bloque reproduce el ejemplo numérico de la Parte I:
+
+\begin{minted}[linenos=false]{python}
+from hexapod_control.kinematics import LegGeometry, fk, ik
+g = LegGeometry(coxa=0.045, femur=0.060, tibia=0.115)
+a = ik(g, (0.105, 0.0, -0.100))   # pie de pie, en el marco de la pata [m]
+print(a)                          # ángulos [rad]
+print(fk(g, a))                   # de vuelta: debe dar el mismo pie
+ik(g, (0.30, 0.0, 0.0))           # demasiado lejos
+\end{minted}
+
+\textbf{Qué se ve} (salida medida; la última línea termina con un
+\emph{traceback} de Python, recortado aquí):
+\begin{minted}[linenos=false,fontsize=\footnotesize]{text}
+(0.0, 0.2524097330686481, -1.8066731840797006)
+(0.105, 0.0, -0.1)
+UnreachableError: punto fuera de alcance: distancia 0.2550 m, rango [0.0550, 0.1750] m
+\end{minted}
+
+\textbf{Qué aprendes.} Que FK e IK son inversas una de la otra, y que el rango de
+alcance de la pata es de 55 a 175~mm desde el eje del fémur.
+
+\subsec{D3. La marcha en Python, sin ROS}
+
+\texttt{TripodGait} tampoco necesita ROS. Con un solo pie y una velocidad de
+0,08~m/s, se puede imprimir dónde está el pie cada 0,2~s:
+
+\begin{minted}[linenos=false]{python}
+from hexapod_control.gait import TripodGait, GaitParams
+g = TripodGait(['lf'], [(0.15, 0.09, -0.10)], GaitParams())
+for k in range(60):                      # 60 pasos de 20 ms = 1,2 s
+    pies = g.update(0.02, (0.08, 0.0), 0.0)
+    if k % 10 == 0:
+        print(round(k * 0.02, 2), [round(c * 1000, 1) for c in pies[0]])
+\end{minted}
+
+\textbf{Qué se ve} (mm): $x$ baja de 150 a 112 mientras el pie está apoyado
+($z = -100$), y entre 0,6 y 1,0~s el pie sube ($z = -95$, luego $-70$) y vuelve
+adelante hasta $x = 172$. Es la curva azul y naranja de la figura~\ref{fig:marcha}.
+
+\begin{minted}[linenos=false]{text}
+0.0 [149.8, 90.0, -100.0]
+0.2 [139.6, 90.0, -100.0]
+0.4 [123.6, 90.0, -100.0]
+0.6 [112.4, 90.0, -95.3]
+0.8 [144.8, 90.0, -70.4]
+1.0 [172.4, 90.0, -100.0]
+\end{minted}
+
+\textbf{Qué aprendes.} Que \texttt{gait\_node} no hace nada más que esto, pero
+50 veces por segundo, con seis pies y pasando el resultado por la IK.
+
+\subsec{D4. Mover el robot a mano, como en clases}
+
+Esta demostración responde la pregunta de fondo de la guía. Primero levanta la
+simulación (en una terminal):
+
+\begin{minted}[linenos=false]{bash}
+ros2 launch hexapod_bringup gazebo_launch.py use_rviz:=false
+\end{minted}
+
+Se abre Gazebo con el robot (sin RViz, como en las mediciones). Espera a que el log diga \texttt{fase: de pie / marcha}. En otra terminal,
+publica a mano los 18 ángulos de pie, pero con el fémur de \texttt{lf} subido a
+0,8~rad (el segundo número). El comando completo, listo para copiar sin
+cortes de línea, está en \texttt{NOTAS\_MEDICIONES.md}:
+
+\begin{minted}[linenos=false,breaklines,breakanywhere]{bash}
+ros2 topic pub -r 10 /legs_controller/commands std_msgs/msg/Float64MultiArray "{data: [0.0, 0.8, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807]}"
+\end{minted}
+
+\textbf{Qué se ve con \texttt{gait\_node} corriendo.} La pata casi no se mueve.
+En la medición, el fémur de \texttt{lf} marcó 0,252~rad casi siempre, y una vez
+0,438: nunca llegó a 0,8. Hay dos publicadores en el mismo topic, el tuyo a
+10~Hz y \texttt{gait\_node} a 50~Hz, y \texttt{legs\_controller} obedece al
+último que llegó. \texttt{gait\_node} gana casi siempre y la pata solo tiembla.
+
+Ahora detén \texttt{gait\_node} (Ctrl+C a la publicación manual primero) y vuelve
+a publicar, esta vez una sola vez:
+
+\begin{minted}[linenos=false,breaklines,breakanywhere]{bash}
+pkill -f lib/hexapod_control/gait_node
+ros2 topic pub --once /legs_controller/commands std_msgs/msg/Float64MultiArray "{data: [0.0, 0.8, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807, 0.0, 0.252, -1.807]}"
+\end{minted}
+
+El patrón de \texttt{pkill} se probó con \texttt{joy\_to\_twist}, que está
+instalado en la misma carpeta (\texttt{install/hexapod\_control/lib/hexapod\_control/});
+\texttt{gait\_node} se detuvo en la medición con un patrón equivalente.
+
+\textbf{Qué se ve sin \texttt{gait\_node}.} La pata sube y se queda arriba: el
+fémur medido llegó a 0,800~rad. Un solo mensaje basta, porque
+\texttt{legs\_controller} sigue aplicando el último comando que recibió hasta que
+llegue otro.
+
+\begin{destacado}[title={Qué aprendes.}]
+Esto es exactamente lo que hacías en clases: publicar una posición y que el robot
+vaya hacia ella. \texttt{gait\_node} no reemplaza ese mecanismo; lo usa, solo
+que publica una posición nueva cada 20~ms. Y como un topic de comandos solo puede
+tener un dueño sin que se peleen, en el proyecto hay un único publicador de
+\texttt{/legs\_controller/commands}.
+\end{destacado}
+
+Para volver al estado normal, cierra la simulación con Ctrl+C y lánzala de nuevo.
+
+\subsec{D5. Caminar con un solo comando}
+
+Con la simulación recién lanzada y el robot de pie, publica una velocidad de
+0,05~m/s hacia adelante, 10 veces por segundo, como haría el teclado:
+
+\begin{minted}[linenos=false]{bash}
+ros2 topic pub -r 10 /hexapod/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}}"
+\end{minted}
+
+\textbf{Qué se ve.} El robot camina hacia adelante. En la prueba avanzó
+0,244~m en 15~s de reloj. Como la simulación corre más lento que el tiempo real,
+esos 15~s son bastante menos tiempo simulado, y por eso la cuenta
+$0{,}244/15$ no da 0,05~m/s. Ahora detén la publicación con Ctrl+C: el robot
+termina el paso, deja los pies en su posición neutra y se queda quieto. En los
+8~s siguientes la odometría no se movió.
+
+Si publicaras con \texttt{--once} en vez de \texttt{-r 10}, el único Twist
+quedaría viejo a los 0,5~s y \texttt{cmd\_timeout} lo anularía: el robot alcanzaría
+a moverse muy poco y volvería a la postura neutra. Esta variante no la medimos,
+pero sale directo de \texttt{current\_cmd} (líneas 140–142) y es la razón por la
+que el teclado publica siempre.
+
+Para medir la velocidad en tiempo simulado, el proyecto trae un script:
+
+\begin{minted}[linenos=false]{bash}
+python3 scripts/medir_marcha.py --pruebas adelante --segundos 8
+\end{minted}
+
+\begin{minted}[linenos=false,fontsize=\scriptsize]{text}
+adelante   v=0.080 m/s   v=0.073 m/s   8.9%   107.0mm   máx 0.98/1.12/1.05  p95 0.74/1.07/0.88
+\end{minted}
+
+Pidió 0,080~m/s y midió 0,073 (8,9~\% bajo lo pedido), con el cuerpo nunca más
+abajo de 107~mm.
+
+\subsec{D6. Mirar el sistema vivo}
+
+Con la simulación lanzada como en D4 (\texttt{use\_rviz:=false}), estos
+comandos reconstruyen la figura~\ref{fig:grafo}. Si abres RViz, aparecen además
+sus propios nodos.
+
+\begin{minted}[linenos=false]{bash}
+ros2 node list
+ros2 topic info -v /legs_controller/commands
+ros2 topic hz /legs_controller/commands
+ros2 control list_controllers
+\end{minted}
+
+{\raggedright\textbf{Qué se ve.} Siete nodos: \texttt{controller\_manager}, \texttt{gait\_node},
+\texttt{gz\_ros\_control}, \texttt{joint\_state\_broadcaster},
+\texttt{legs\_controller}, \texttt{robot\_state\_publisher} y
+\texttt{ros\_gz\_bridge}. En \texttt{/legs\_controller/commands}, un publicador
+(\texttt{gait\_node}, \emph{reliable}) y un suscriptor (\texttt{legs\_controller},
+\emph{best effort}). Los dos controladores aparecen como \texttt{active}.\par}
+
+\begin{ojo}[title={Ojo con \texttt{ros2 topic hz}.}]
+Mide en tiempo de reloj, no en tiempo simulado. En la prueba dio 29,7~Hz para
+\texttt{/legs\_controller/commands}, no 50, porque la simulación corría más lento que
+el tiempo real: comparando \texttt{/clock} con el reloj del PC, el factor de tiempo
+real varió entre 0,4 y 0,6 durante la sesión, según cuántos procesos corrían a la vez. Para el nodo, que usa
+\texttt{use\_sim\_time}, siguen siendo 50 publicaciones por segundo simulado.
+\end{ojo}
