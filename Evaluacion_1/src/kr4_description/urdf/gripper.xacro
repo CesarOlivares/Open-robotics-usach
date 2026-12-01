@@ -19,7 +19,7 @@
   Por qué no se usa <mimic> (un dedo que copia al otro): el motor de física
   predeterminado de Gazebo Harmonic (DART) no implementa restricciones mimic.
 
-  q = 0      → pinza cerrada (los dedos se tocan)
+  q = 0      → pinza cerrada (los dedos se tocan; el límite inferior es -2 mm)
   q = 0.025  → pinza abierta (cada dedo se separa 2,5 cm)
 
   Masa total de la pinza y los sensores: unos 0,33 kg, muy por debajo de la
@@ -39,7 +39,10 @@
   <xacro:property name="finger_mass" value="0.03"/>
 
   <!-- Recorrido de cada dedo [m] y límites de la articulación -->
-  <xacro:property name="gripper_lower" value="0.0"/>
+  <!-- El límite inferior queda 2 mm bajo el 0 (pinza cerrada): en Gazebo (DART)
+       una junta que parte exactamente sobre su límite queda trabada y no se
+       deja mover. Con el margen, "cerrada" (0) cae dentro del recorrido. -->
+  <xacro:property name="gripper_lower" value="-0.002"/>
   <xacro:property name="gripper_upper" value="0.025"/>
   <xacro:property name="gripper_velocity" value="0.1"/>
   <xacro:property name="gripper_effort" value="20.0"/>
@@ -91,7 +94,7 @@
       <axis xyz="0 1 0"/>
       <limit lower="${gripper_lower}" upper="${gripper_upper}"
              velocity="${gripper_velocity}" effort="${gripper_effort}"/>
-      <dynamics damping="1.0" friction="0.1"/>
+      <dynamics damping="0.5" friction="0.0"/>
     </joint>
     <xacro:finger_link name="finger_left_link"/>
 
@@ -103,7 +106,7 @@
       <axis xyz="0 -1 0"/>
       <limit lower="${gripper_lower}" upper="${gripper_upper}"
              velocity="${gripper_velocity}" effort="${gripper_effort}"/>
-      <dynamics damping="1.0" friction="0.1"/>
+      <dynamics damping="0.5" friction="0.0"/>
     </joint>
     <xacro:finger_link name="finger_right_link"/>
 

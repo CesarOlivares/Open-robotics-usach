@@ -1,4 +1,4 @@
-# Controladores de ros2_control para Octavius.
+# Controladores de ros2_control para el KR 4 R600.
 #
 # Lo lee el controller_manager que levanta el plugin gz_ros2_control dentro
 # de Gazebo (ver ros2_control.xacro). Los controladores se activan desde el
@@ -17,13 +17,13 @@ controller_manager:
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
-    # Brazo (articulaciones 1-5). Recibe en /arm_controller/commands un
-    # std_msgs/Float64MultiArray con 5 ángulos [rad], en el orden de "joints",
+    # Brazo (ejes A1 a A6). Recibe en /arm_controller/commands un
+    # std_msgs/Float64MultiArray con 6 ángulos [rad], en el orden de "joints",
     # y los copia tal cual a las interfaces de comando "position".
     arm_controller:
       type: position_controllers/JointGroupPositionController
 
-    # Garra (articulación 6). Igual, con 2 valores: apertura de cada dedo [m].
+    # Pinza. Igual, con 2 valores: apertura de cada dedo [m].
     # arm_commander manda siempre el mismo valor a ambos (un solo GDL).
     gripper_controller:
       type: position_controllers/JointGroupPositionController
@@ -31,11 +31,12 @@ controller_manager:
 arm_controller:
   ros__parameters:
     joints:
-      - base_joint
-      - shoulder_joint
-      - elbow_joint
-      - wrist_pitch_joint
-      - wrist_roll_joint
+      - joint_1
+      - joint_2
+      - joint_3
+      - joint_4
+      - joint_5
+      - joint_6
 
 gripper_controller:
   ros__parameters:

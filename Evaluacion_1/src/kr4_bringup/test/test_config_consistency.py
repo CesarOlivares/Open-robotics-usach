@@ -75,7 +75,6 @@ def test_robot_has_six_degrees_of_freedom(limits, teleop):
     assert len(teleop['arm_joints']) + 1 == 6
 
 
-@pytest.mark.skip(reason='Pendiente: fase 3 (ros2_control con joint_1 a joint_6)')
 def test_controller_joints_exist_and_are_commandable(urdf_root, limits,
                                                      controllers):
     commandable = ros2_control_command_joints(urdf_root)
@@ -86,6 +85,7 @@ def test_controller_joints_exist_and_are_commandable(urdf_root, limits,
                 f'{name}: {joint} no tiene command_interface en <ros2_control>'
 
 
+@pytest.mark.skip(reason='Pendiente: fase 4 (teleop.yaml con joint_1 a joint_6)')
 def test_teleop_arm_joints_match_controller_order(controllers, teleop):
     # arm_commander publica los ángulos en este orden: debe ser el mismo
     # que espera arm_controller.

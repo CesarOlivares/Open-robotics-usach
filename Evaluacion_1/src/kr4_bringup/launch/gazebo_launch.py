@@ -13,25 +13,30 @@
 # limitations under the License.
 
 """
-Simula Octavius en Gazebo Harmonic con ros2_control, sensores y RViz.
+Simula el KUKA KR 4 R600 sobre su pedestal en Gazebo Harmonic, con ros2_control, sensores y RViz.
 
 Secuencia:
     1. Gazebo abre el mundo (workcell.sdf).
     2. robot_state_publisher publica el URDF en /robot_description.
-    3. ros_gz_sim create toma /robot_description y aparece el brazo sobre la
-       mesa. Al cargarse, el plugin gz_ros2_control levanta el
+    3. ros_gz_sim create toma /robot_description y aparece el robot, con la
+       base del pedestal en el piso. Al cargarse, el plugin gz_ros2_control levanta el
        controller_manager dentro de Gazebo.
     4. Cuando create termina, se activa joint_state_broadcaster; cuando este
        termina, arm_controller y gripper_controller. El orden se fuerza con
        OnProcessExit para que nunca se intente activar un controlador antes
        de que exista el robot.
     5. ros_gz_bridge pasa /clock, la cámara y la IMU de Gazebo a ROS.
+
+Las mallas del brazo se piden como package://kr4_description/meshes/...
+Gazebo no entiende "package://": las busca como carpetas dentro de las rutas
+de GZ_SIM_RESOURCE_PATH. Por eso este launch agrega la carpeta "share" del
+workspace (la que contiene kr4_description/) a esa variable.
     6. RViz muestra el modelo, la TF y la imagen de la cámara.
 
 Uso:
-    ros2 launch kr4_bringup gazebo.launch.py
-    ros2 launch kr4_bringup gazebo.launch.py use_rviz:=false
-    ros2 launch kr4_bringup gazebo.launch.py headless:=true
+    ros2 launch kr4_bringup gazebo_launch.py
+    ros2 launch kr4_bringup gazebo_launch.py use_rviz:=false
+    ros2 launch kr4_bringup gazebo_launch.py headless:=true
 """
 
 import os
@@ -39,7 +44,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
-                            RegisterEventHandler)
+                            RegisterEventHandler, SetEnvironmentVariable)
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -48,16 +53,16 @@ from launch.substitutions import (Command, LaunchConfiguration,
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
-# Altura de la superficie de la mesa en workcell.sdf [m].
-TABLE_HEIGHT = '0.75'
-
 
 def generate_launch_description():
     """Crea la descripción de lanzamiento de la simulación en Gazebo."""
     description_share = get_package_share_directory('kr4_description')
     bringup_share = get_package_share_directory('kr4_bringup')
 
-    xacro_file = os.path.join(description_share, 'urdf', 'octavius.urdf.xacro')
+    xacro_file = os.path.join(description_share, 'urdf', 'robot.xacro')
+    # Carpeta que contiene kr4_description/ (…/install/share en un workspace
+    # aislado, …/install/kr4_description/share con colcon por defecto)
+    resource_path = os.path.dirname(description_share)
     controllers_file = os.path.join(bringup_share, 'config', 'controllers.yaml')
     bridge_file = os.path.join(bringup_share, 'config', 'gz_bridge.yaml')
     rviz_file = os.path.join(bringup_share, 'config', 'bringup.rviz')
@@ -99,8 +104,7 @@ def generate_launch_description():
         package='ros_gz_sim',
         executable='create',
         arguments=['-topic', 'robot_description',
-                   '-name', 'octavius',
-                   '-z', TABLE_HEIGHT],
+                   '-name', 'kr4'],
         output='screen',
     )
 
@@ -140,6 +144,10 @@ def generate_launch_description():
                               description='Abrir RViz'),
         DeclareLaunchArgument('headless', default_value='false',
                               description='Gazebo sin interfaz gráfica'),
+
+        SetEnvironmentVariable(
+            'GZ_SIM_RESOURCE_PATH',
+            [resource_path, os.pathsep, os.environ.get('GZ_SIM_RESOURCE_PATH', '')]),
 
         gazebo,
         robot_state_publisher,

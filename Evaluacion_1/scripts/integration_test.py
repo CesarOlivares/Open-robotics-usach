@@ -2,7 +2,7 @@
 Prueba de integración del control de Octavius (teclado y joystick).
 
 Requiere la simulación en marcha:
-    ros2 launch kr4_bringup bringup.launch.py
+    ros2 launch kr4_bringup bringup_launch.py
 
 Luego, en otra terminal:
     source install/setup.bash

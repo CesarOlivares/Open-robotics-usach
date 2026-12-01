@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<!--
+  Declaración del hardware para ros2_control.
+
+  El bloque <ros2_control> le dice al controller_manager qué articulaciones
+  existen y qué INTERFACES ofrece cada una:
+
+    command_interface "position" → lo que se le ordena: ángulo objetivo [rad]
+                                   (en la pinza, apertura del dedo [m])
+    state_interface   "position" → lo que se mide: ángulo actual
+    state_interface   "velocity" → lo que se mide: velocidad actual
+
+  El <plugin> del hardware es gz_ros2_control/GazeboSimSystem: en vez de
+  hablar con motores reales, lee y escribe las juntas de la simulación.
+  Con interfaz de posición, el propio plugin cierra el lazo y lleva la junta
+  al ángulo pedido; por eso no se configura un PID en los controladores.
+
+  Posición inicial: el HOME de KUKA (A2 = -90°, A3 = +90°, resto 0). Se
+  declara como initial_value de la interfaz de estado Y de la de comando:
+  con solo el estado, el comando partiría en 0 y el brazo se iría de HOME
+  a la pose estirada apenas arranca la simulación.
+
+  La pinza son dos juntas (un dedo cada una) con interfaz de comando propia;
+  gripper_controller les manda siempre el mismo valor.
+
+  Argumento:
+    controllers_file  ruta absoluta del YAML con los controladores. La
+                      entrega el launch de Gazebo (kr4_bringup).
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="position_joint" params="name initial:=0.0">
+    <joint name="${name}">
+      <command_interface name="position">
+        <param name="initial_value">${initial}</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">${initial}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="kr4_ros2_control" params="controllers_file">
+
+    <ros2_control name="Kr4GazeboSystem" type="system">
+      <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </hardware>
+      <!-- HOME de KUKA, en radianes: A2 = -90°, A3 = +90° -->
+      <xacro:position_joint name="joint_1"/>
+      <xacro:position_joint name="joint_2" initial="-1.5707963"/>
+      <xacro:position_joint name="joint_3" initial="1.5707963"/>
+      <xacro:position_joint name="joint_4"/>
+      <xacro:position_joint name="joint_5"/>
+      <xacro:position_joint name="joint_6"/>
+      <xacro:position_joint name="gripper_left_joint"/>
+      <xacro:position_joint name="gripper_right_joint"/>
+    </ros2_control>
+
+    <!--
+      Plugin de Gazebo que levanta un controller_manager dentro de la
+      simulación, usando el robot_description publicado por
+      robot_state_publisher y los controladores de controllers_file.
+    -->
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>${controllers_file}</parameters>
+      </plugin>
+    </gazebo>
+
+  </xacro:macro>
+
+</robot>

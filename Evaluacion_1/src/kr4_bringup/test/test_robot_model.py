@@ -58,7 +58,7 @@ def rotation_rpy(roll, pitch, yaw):
 
 def link_position(urdf_root, target, angles):
     """Posición [m] del origen de `target` en el frame world, dados los ángulos."""
-    joints = {j.find('child').get('link'): j for j in urdf_root.iter('joint')}
+    joints = {j.find('child').get('link'): j for j in urdf_root.findall('joint')}
     chain = []
     link = target
     while link in joints:
@@ -83,7 +83,7 @@ def link_position(urdf_root, target, angles):
 
 
 def test_six_revolute_joints_with_datasheet_ranges(urdf_root):
-    revolute = {j.get('name'): j for j in urdf_root.iter('joint')
+    revolute = {j.get('name'): j for j in urdf_root.findall('joint')
                 if j.get('type') == 'revolute'}
     assert set(revolute) == set(DATASHEET_RANGES)
     for name, (low, high) in DATASHEET_RANGES.items():
@@ -115,7 +115,7 @@ def test_reach_matches_datasheet(urdf_root):
 
 
 def test_gripper_fingers_are_mirrored_prismatic_joints(urdf_root):
-    fingers = {j.get('name'): j for j in urdf_root.iter('joint')
+    fingers = {j.get('name'): j for j in urdf_root.findall('joint')
                if j.get('type') == 'prismatic'}
     assert set(fingers) == {'gripper_left_joint', 'gripper_right_joint'}
     axes = {n: j.find('axis').get('xyz') for n, j in fingers.items()}
@@ -125,7 +125,7 @@ def test_gripper_fingers_are_mirrored_prismatic_joints(urdf_root):
 
 def test_gripper_hangs_from_the_flange(urdf_root):
     parents = {j.find('child').get('link'): j.find('parent').get('link')
-               for j in urdf_root.iter('joint')}
+               for j in urdf_root.findall('joint')}
     assert parents['gripper_base_link'] == 'tool0'
     assert parents['camera_link'] == 'gripper_base_link'
     assert parents['imu_link'] == 'gripper_base_link'
@@ -156,3 +156,23 @@ def test_camera_sits_on_the_side_of_the_gripper_base(urdf_root):
 def test_sensor_topics_use_the_kr4_namespace(urdf_root):
     topics = {s.find('topic').text for s in urdf_root.iter('sensor')}
     assert topics == {'kr4/camera/image', 'kr4/imu'}
+
+
+def test_closed_gripper_is_not_on_the_joint_limit(urdf_root):
+    # En Gazebo (DART) una junta que parte exactamente sobre su límite queda
+    # trabada: la pinza cerrada (0) debe caer dentro del recorrido.
+    for joint in urdf_root.findall('joint'):
+        if joint.get('type') == 'prismatic':
+            assert float(joint.find('limit').get('lower')) < 0.0
+
+
+def test_home_is_the_initial_value_of_every_commanded_joint(urdf_root):
+    # Si el comando inicial no es HOME, el brazo se va a otra pose al partir.
+    initial = {}
+    for joint in urdf_root.iter('joint'):
+        command = joint.find('command_interface')
+        if command is not None:
+            initial[joint.get('name')] = float(command.find('param').text)
+    for i, degrees in enumerate(HOME_DEG):
+        assert initial[f'joint_{i + 1}'] == pytest.approx(math.radians(degrees),
+                                                          abs=1e-6)

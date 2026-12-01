@@ -117,7 +117,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - `colcon test`: 40 tests, 0 fallas, 3 pendientes (fases 3 y 4).
   - **Sin verificar aún:** que los sensores publiquen datos. Eso requiere Gazebo y llega en la fase 3.
 
-### Fase 3: Gazebo y ros2_control (R6, R8 parcial)
+### Fase 3: Gazebo y ros2_control (R6, R8 parcial) ✅ (1 dic 2026)
 
 - Bloque `<ros2_control>` con `gz_ros2_control` para `joint_1`…`joint_6` y la pinza.
 - `controllers.yaml` con las juntas nuevas.
@@ -126,6 +126,20 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - El brazo aparece sobre el pedestal y se mantiene en HOME 60 s sin caerse ni vibrar.
   - Los tres controladores quedan activos.
   - Cámara e IMU publican: verificar con `ros2 topic hz`.
+- **Resultado** (simulación `gazebo_launch.py headless:=true use_rviz:=false`):
+  - Los tres controladores quedan activos: `joint_state_broadcaster`, `arm_controller` (A1 a A6) y `gripper_controller`.
+  - El robot parte en HOME y se mantiene 60 s sin desviarse: 5.646 mensajes de `/joint_states`, con 0,0° de desvío en los 6 ejes.
+  - Cámara a 14,7 Hz (pedida 15) e IMU a 97,8 Hz (pedida 100).
+  - El brazo sigue una orden de posición (A1 0,5 rad, A2 −1,2, A3 1,2, A4 0,3, A5 0,5, A6 0,2), y la pinza abre y cierra de 0 a 25 mm.
+  - **Mallas:** el riesgo 1 se resolvió sin environment hook: `gazebo_launch.py` agrega la carpeta que contiene `kr4_description/` a `GZ_SIM_RESOURCE_PATH`. Gazebo cargó las 7 mallas sin errores.
+  - **Problema encontrado y resuelto:** los dedos de la pinza no se movían al arrancar. Causa: el límite inferior valía 0, igual que la posición cerrada, y en Gazebo (DART) una junta que parte sobre su límite queda trabada. Ahora el límite inferior es −2 mm. Dos tests lo vigilan.
+  - **Cambios de diseño:**
+    - Todo el modelo cuelga de una raíz (`world → pedestal_base → base_link`), así Gazebo ve un solo modelo atornillado al piso.
+    - La posición HOME es el `initial_value` de las interfaces de comando y de estado. Con solo el estado, el brazo partiría estirado.
+    - Los launch pasaron a `gazebo_launch.py`, `bringup_launch.py` y `microros_agent_launch.py`.
+    - El mundo trae ahora una mesa de trabajo delante del robot (superficie a 0,55 m, desde x = 0,15 m) con tres objetos.
+  - `colcon test`: 42 tests, 0 fallas, 3 pendientes de la fase 4.
+  - **Sin verificar:** la imagen de Gazebo a la vista (sin captura posible en este equipo) y que la pinza alcance los objetos de la mesa. Se ve en la fase 4 con el teclado.
 
 ### Fase 4: Teleoperación con teclado (R8)
 

@@ -13,12 +13,12 @@
 # limitations under the License.
 
 """
-Launch principal de Octavius: simulación + control por joystick y teclado.
+Launch principal del KR 4 R600: simulación + control por joystick y teclado.
 
 Incluye:
-    gazebo.launch.py          Gazebo, robot, controladores, sensores y RViz
+    gazebo_launch.py          Gazebo, robot, controladores, sensores y RViz
     arm_commander             une joystick y teclado en el comando del brazo
-    microros_agent.launch.py  (con use_microros:=true) agente micro-ROS
+    microros_agent_launch.py  (con use_microros:=true) agente micro-ROS
                               que conecta la ESP32 con el joystick
 
 El teclado NO se lanza aquí: necesita leer una terminal, así que se abre
@@ -26,9 +26,9 @@ aparte (igual que teleop_twist_keyboard en la documentación oficial):
     ros2 run kr4_bringup keyboard_teleop
 
 Uso:
-    ros2 launch kr4_bringup bringup.launch.py
-    ros2 launch kr4_bringup bringup.launch.py use_microros:=true
-    ros2 launch kr4_bringup bringup.launch.py use_microros:=true serial_port:=/dev/ttyACM0
+    ros2 launch kr4_bringup bringup_launch.py
+    ros2 launch kr4_bringup bringup_launch.py use_microros:=true
+    ros2 launch kr4_bringup bringup_launch.py use_microros:=true serial_port:=/dev/ttyACM0
 """
 
 import os
@@ -43,13 +43,13 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    """Crea la descripción de lanzamiento completa de Octavius."""
+    """Crea la descripción de lanzamiento completa del KR 4 R600."""
     bringup_share = get_package_share_directory('kr4_bringup')
     teleop_file = os.path.join(bringup_share, 'config', 'teleop.yaml')
 
     simulation = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(bringup_share, 'launch', 'gazebo.launch.py')),
+            os.path.join(bringup_share, 'launch', 'gazebo_launch.py')),
         launch_arguments={
             'world': LaunchConfiguration('world'),
             'use_rviz': LaunchConfiguration('use_rviz'),
@@ -59,7 +59,7 @@ def generate_launch_description():
 
     microros_agent = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(bringup_share, 'launch', 'microros_agent.launch.py')),
+            os.path.join(bringup_share, 'launch', 'microros_agent_launch.py')),
         launch_arguments={
             'serial_port': LaunchConfiguration('serial_port'),
             'agent': LaunchConfiguration('agent'),

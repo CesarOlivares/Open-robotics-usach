@@ -5,8 +5,8 @@
   Todo está hecho con primitivas (cajas y cilindros): el mundo no descarga
   modelos de internet, así funciona sin conexión en cualquier PC.
 
-  La superficie de la mesa está a z = 0.75 m. El launch aparece el brazo
-  justo ahí, en el centro de la mesa.
+  El robot (con su pedestal) aparece en el origen, apoyado en el piso. La
+  mesa de trabajo está delante de él, al alcance del brazo.
 -->
 <sdf version="1.10">
   <world name="workcell">
@@ -70,49 +70,55 @@
       </link>
     </model>
 
-    <!-- ===== Mesa: cubierta de 1.0 x 0.8 m a 0.75 m de altura ===== -->
+    <!--
+      ===== Mesa de trabajo, delante del robot =====
+      El robot está en el origen: la columna del pedestal ocupa x entre
+      -0.08 y 0.08 y la base del brazo está a 0.585 m del piso. La mesa
+      empieza en x = 0.15 m y su superficie queda a 0.55 m, un poco bajo la
+      base del brazo para que la pinza llegue a los objetos apuntando hacia
+      abajo. Cubierta de 0.60 x 0.90 m.
+    -->
     <model name="table">
       <static>true</static>
-      <pose>0 0 0 0 0 0</pose>
       <link name="link">
         <collision name="top_collision">
-          <pose>0 0 0.73 0 0 0</pose>
-          <geometry><box><size>1.0 0.8 0.04</size></box></geometry>
+          <pose>0.45 0 0.53 0 0 0</pose>
+          <geometry><box><size>0.60 0.90 0.04</size></box></geometry>
         </collision>
         <visual name="top_visual">
-          <pose>0 0 0.73 0 0 0</pose>
-          <geometry><box><size>1.0 0.8 0.04</size></box></geometry>
+          <pose>0.45 0 0.53 0 0 0</pose>
+          <geometry><box><size>0.60 0.90 0.04</size></box></geometry>
           <material>
             <ambient>0.55 0.38 0.22 1</ambient>
             <diffuse>0.55 0.38 0.22 1</diffuse>
           </material>
         </visual>
         <visual name="leg_1">
-          <pose>0.45 0.35 0.355 0 0 0</pose>
-          <geometry><box><size>0.05 0.05 0.71</size></box></geometry>
+          <pose>0.72 0.40 0.255 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.51</size></box></geometry>
           <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
         </visual>
         <visual name="leg_2">
-          <pose>-0.45 0.35 0.355 0 0 0</pose>
-          <geometry><box><size>0.05 0.05 0.71</size></box></geometry>
+          <pose>0.18 0.40 0.255 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.51</size></box></geometry>
           <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
         </visual>
         <visual name="leg_3">
-          <pose>0.45 -0.35 0.355 0 0 0</pose>
-          <geometry><box><size>0.05 0.05 0.71</size></box></geometry>
+          <pose>0.72 -0.40 0.255 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.51</size></box></geometry>
           <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
         </visual>
         <visual name="leg_4">
-          <pose>-0.45 -0.35 0.355 0 0 0</pose>
-          <geometry><box><size>0.05 0.05 0.71</size></box></geometry>
+          <pose>0.18 -0.40 0.255 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.51</size></box></geometry>
           <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
         </visual>
       </link>
     </model>
 
-    <!-- ===== Objetos sobre la mesa, al alcance del brazo ===== -->
+    <!-- ===== Objetos sobre la mesa (superficie en z = 0.55 m), al alcance ===== -->
     <model name="red_cube">
-      <pose>0.30 0.10 0.77 0 0 0</pose>
+      <pose>0.35 0.10 0.57 0 0 0</pose>
       <link name="link">
         <inertial>
           <mass>0.05</mass>
@@ -129,7 +135,7 @@
     </model>
 
     <model name="blue_cylinder">
-      <pose>0.25 -0.18 0.78 0 0 0</pose>
+      <pose>0.30 -0.18 0.58 0 0 0</pose>
       <link name="link">
         <inertial>
           <mass>0.05</mass>
@@ -146,7 +152,7 @@
     </model>
 
     <model name="green_cube">
-      <pose>-0.15 0.28 0.77 0 0 0.5</pose>
+      <pose>0.40 0.28 0.57 0 0 0.5</pose>
       <link name="link">
         <inertial>
           <mass>0.05</mass>
