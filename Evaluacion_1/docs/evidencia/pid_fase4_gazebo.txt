@@ -1,0 +1,33 @@
+PID fase 4 (2 dic 2026): mediciones en Gazebo con el PID, simulación sin arm_commander
+(ROS_DOMAIN_ID=42, PC de desarrollo)
+
+Controladores activos: joint_state_broadcaster, pid_controller, gripper_controller
+
+HOME recién lanzado, sin mandar referencia, 60 s (59.972 muestras a 1 kHz)
+  error medio últimos 5 s [°]   A1 0.000  A2 0.000  A3 0.002  A4 0.000  A5 0.003  A6 0.000
+  desvío máximo de la ventana   0.00 en los 6 ejes
+
+Sensores: IMU 98,3 Hz (pedida 100), cámara 14,5 Hz (pedida 15)
+
+Alcance de la mesa (scripts/probar_alcance.py), referencia en rampa de 2 s entre poses
+  objeto         punto   error máximo   objeto movido
+  cubo rojo      HOME      0,00°          0,0 mm
+  cubo rojo      sobre     0,25°          0,0 mm
+  cubo rojo      abajo     0,08°          0,0 mm
+  cubo rojo      sobre     0,03°          0,0 mm
+  cubo rojo      HOME      0,21°          0,0 mm
+  cubo verde     HOME      0,06°          0,0 mm
+  cubo verde     sobre     0,21°          0,0 mm
+  cubo verde     abajo     0,20°          6,9 mm
+  cubo verde     sobre     0,04°          7,6 mm
+  cubo verde     HOME      0,20°          7,6 mm
+  cilindro azul  HOME      0,06°          0,0 mm
+  cilindro azul  sobre     0,19°          0,0 mm
+  cilindro azul  abajo     0,29°        221,3 mm
+  cilindro azul  sobre     0,05°        220,8 mm
+  cilindro azul  HOME      0,17°        220,0 mm
+  Los 15 puntos quedan a menos de 0,3° de lo pedido. El cubo rojo no se mueve.
+
+Con referencia en SALTO (sin rampa), sobre el mismo recorrido:
+  el cubo rojo se movía 56,6 mm al subir (cada eje llega a su ritmo y la pinza arrastra el cubo)
+  y las bajadas al cubo verde y al cilindro azul quedaban con 2,8° y 7,8° de error.

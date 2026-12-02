@@ -1,0 +1,50 @@
+1) Estado inicial: HOME de KUKA, pinza cerrada
+   joint_1              medido +0.000   esperado +0.000
+   joint_2              medido -1.571   esperado -1.571
+   joint_3              medido +1.571   esperado +1.571
+   joint_4              medido -0.000   esperado +0.000
+   joint_5              medido -0.000   esperado +0.000
+   joint_6              medido -0.000   esperado +0.000
+   gripper_left_joint   medido -0.000   esperado +0.000
+2) Teclado: 6×w, 4×r, 3×t, 3×e, a → A3 +0.30, A4 +0.20, A5 +0.15, A6 +0.15, pinza 0.025
+   joint_1              medido +0.000   esperado +0.000
+   joint_2              medido -1.571   esperado -1.571
+   joint_3              medido +1.872   esperado +1.871
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.149   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+3) Joystick X=+1, Y=-0.6 por 2 s → A1 ≈ +1.05, A2 ≈ HOME − 0.63 (quieto tras soltar)
+   joint_1              medido +1.100   esperado +1.050
+   joint_2              medido -2.235   esperado -2.201
+   joint_3              medido +1.871   esperado +1.871
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.149   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+4) Joystick 0.05 (bajo zona muerta 0.1) → sin cambios
+   joint_1              medido +1.100   esperado +1.050
+   joint_2              medido -2.232   esperado -2.201
+   joint_3              medido +1.871   esperado +1.871
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.149   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+5) A3 con 100 pulsaciones → saturado en 2.598 (límite 2.618 − margen 0.02)
+   joint_1              medido +1.100   esperado +1.050
+   joint_2              medido -2.231   esperado -2.201
+   joint_3              medido +2.598   esperado +2.598
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.149   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+6) Home (h) → todo vuelve a (0, -90°, +90°, 0, 0, 0); la pinza no cambia
+   joint_1              medido +0.000   esperado +0.000
+   joint_2              medido -1.563   esperado -1.571
+   joint_3              medido +1.564   esperado +1.571
+   joint_4              medido +0.001   esperado +0.000
+   joint_5              medido +0.001   esperado +0.000
+   joint_6              medido -0.000   esperado +0.000
+   gripper_left_joint   medido +0.025   esperado +0.025
+
+Todos los pasos coinciden con lo esperado.

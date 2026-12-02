@@ -201,7 +201,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - **Tests:** 51, sin fallas. Nuevos: `arm_commander` publica donde escucha el PID (y no queda ninguna referencia a `/arm_controller/`), y los dedos tienen amortiguamiento suficiente.
   - **Problema encontrado en la prueba de integración: la pinza.** El paso 2 medía `0,030 m` en un dedo en vez de `0,025 m`, de forma reproducible. Causa: con el brazo por PID, A6 acelera mucho más rápido que antes y empuja los dedos a lo largo de su eje; con un amortiguamiento de 0,5 N·s/m se iban contra el tope de 30 mm y la junta quedaba trabada, el mismo mecanismo del tope inferior (fase 3 de `PLAN_KR4.md`). **Solución:** amortiguamiento de los dedos de 0,5 a 10 N·s/m. La pinza sigue abriéndose y cerrándose en 0,25 s, sin sobrepaso, y un test lo vigila. No se había visto con el control por posición, porque Gazebo movía los ejes más lento.
 
-### Fase 4: Pruebas de todo el sistema
+### Fase 4: Pruebas de todo el sistema ✅ (2 dic 2026)
 
 - `scripts/integration_test.py` con el PID, ajustando las tolerancias solo si la sintonía de la fase 2 lo justifica.
 - Revalidar con el PID lo que ya se había medido con posición:
@@ -210,6 +210,22 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - Llegada al cubo rojo sin moverlo.
 - Prueba en un PC limpio (`scripts/clean_room_test.sh`).
 - **Hecho cuando:** todo pasa, y la nueva evidencia queda en `docs/evidencia/`.
+- **Resultado** (simulación con el PID; mediciones en un dominio ROS aislado):
+
+  | Prueba | Resultado | Evidencia |
+  |---|---|---|
+  | `colcon test` | 51 de 51, 0 fallas | log de la prueba en limpio |
+  | HOME recién lanzado, 60 s | 0,00° de desvío en los 6 ejes (59.972 muestras a 1 kHz) | `pid_fase4_gazebo.txt` |
+  | Sensores | IMU 98,3 Hz, cámara 14,5 Hz | `pid_fase4_gazebo.txt` |
+  | `integration_test.py` | los 6 pasos coinciden | `pid_fase4_integracion.txt` |
+  | Alcance (`probar_alcance.py`) | los 15 puntos a menos de 0,3° de lo pedido; el cubo rojo no se mueve (0,0 mm) | `pid_fase4_gazebo.txt` |
+  | Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep` sin errores, 51 tests, 3 controladores activos, cámara 12,6 Hz e IMU 99,2 Hz, 6 pasos de integración | `prueba_en_limpio_pid_2026-12-02.log` |
+
+  - **No hizo falta tocar las tolerancias** de `integration_test.py`: los valores esperados de la entrega original siguen valiendo con el PID.
+  - **Nuevo script** `scripts/probar_alcance.py`: lleva la pinza a cada objeto de la mesa y mide el error de cada punto y cuánto se mueve el objeto, leyendo la posición con `gz topic`.
+  - **Hallazgo: la referencia en salto arrastra los objetos.** Con un salto brusco, cada eje llega a su ritmo (la muñeca, con su PID, es mucho más rápida que el hombro): la pinza se inclina antes de subir y arrastra el objeto. El cubo rojo se movía 56,6 mm al subir. Con la referencia **en rampa de 2 s** (los 6 ejes avanzan juntos), el cubo rojo queda intacto. `arm_commander` ya trabaja así: el joystick integra velocidad, y el HOME avanza a 0,8 rad/s.
+  - **Corrección a lo anotado en `PLAN_KR4.md`:** las bajadas al cubo verde y al cilindro azul que se daban por «bloqueadas por contacto» (2,6° y 4,9° de error) se debían en parte a esa referencia en salto. Con rampa llegan a menos de 0,3°.
+  - **Lo que sigue sin resolverse:** el cubo verde se desplaza 7,6 mm (está girado 29° y no cabe limpio entre los dedos) y el cilindro azul termina a 220 mm de su lugar. En el cilindro hay contacto en la bajada y rueda fuera de la mesa; no se investigó qué parte de la pinza lo golpea, porque la pauta solo pide el cubo rojo. Queda para la demostración de pick and place.
 
 ### Fase 5: Documentación y presentación
 
