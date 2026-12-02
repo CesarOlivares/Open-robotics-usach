@@ -1,0 +1,146 @@
+# Plan de trabajo: control PID de las articulaciones del KR 4 R600
+
+| | |
+|---|---|
+| Asignatura | Open Robotics, 2° semestre 2026 |
+| Estudiante | Cesar Olivares Lavalovich |
+| Profesor | José Pascal |
+| Ubicación | `~/Open_robotics/Evaluacion_1/`, rama `main` |
+| Punto de partida | tag `entrega-evaluacion-1` (control por posición, sin PID) |
+| Fecha del plan | 2 dic 2026 |
+
+## Por qué cambia el control
+
+El profesor pidió que **el controlador de las articulaciones del brazo tenga PID**, como en el ejemplo de clases (`open_ws/src/arm_robot_controller`).
+
+Hoy el brazo se controla por **posición**. `arm_controller` es un `JointGroupPositionController`, que solo copia el ángulo pedido a la interfaz de posición, y el lazo lo cierra por dentro el plugin de Gazebo (`gz_ros2_control`) con un control proporcional que no configuramos. En ROS no hay PID.
+
+El ejemplo de clases hace otra cosa. Usa la interfaz de **esfuerzo** (torque), y un `pid_controller/PidController` calcula ese torque con ganancias `p`, `i` y `d`:
+
+```yaml
+pid_controller:
+  type: pid_controller/PidController
+  ...
+    command_interface: effort
+    reference_and_state_interfaces: ["position"]
+    gains:
+      joint_1: {p: 100.0, i: 0.01, d: 10.0, i_clamp_min: -0.5, i_clamp_max: 0.5}
+```
+
+Este plan lleva el brazo del KR 4 a ese esquema sin romper lo que ya funciona. El URDF de KUKA no se toca: solo cambian nuestros archivos de control.
+
+## Lo que ya se revisó antes de planificar
+
+**El controlador está instalado.** `ros-jazzy-pid-controller` 4.42.1 viene con `ros2_controllers`, y sus parámetros son:
+
+- `dof_names`, `command_interface` y `reference_and_state_interfaces`.
+- `gains.<eje>.{p, i, d, i_clamp_min, i_clamp_max, u_clamp_min, u_clamp_max, antiwindup, feedforward_gain, angle_wraparound}`.
+
+La referencia llega como `control_msgs/msg/MultiDOFCommand`, con los campos `dof_names`, `values` y `values_dot`.
+
+**La gravedad cabe en los límites del robot.** El torque que hace la gravedad sobre cada eje se calculó con las masas y los centros de masa del URDF, incluida la pinza (26,4 kg en total).
+
+**Tabla 1.** Torque de gravedad en reposo [N·m] y porcentaje del límite `effort` del URDF.
+
+| Pose | A1 | A2 | A3 | A4 | A5 | A6 |
+|---|---|---|---|---|---|---|
+| HOME | 0 | 11,7 (11 %) | 12,0 (22 %) | 0,3 (2 %) | 0,6 (5 %) | 0 |
+| Brazo estirado (todo en 0) | 0 | **37,9 (36 %)** | 12,0 (22 %) | 0,3 (2 %) | 0,6 (5 %) | 0 |
+| Pinza sobre el cubo rojo | 0 | 27,8 (26 %) | 4,0 (7 %) | 0,1 (1 %) | 0 | 0 |
+
+Hay margen de sobra en el peor caso, pero la Tabla 1 trae dos consecuencias para la sintonía:
+
+1. **Solo con P, el brazo queda caído.** El error en reposo es τ_gravedad / Kp. Con la Kp = 100 del ejemplo de clases, el hombro estirado se quedaría 0,38 rad (22°) bajo el objetivo. Hace falta una Kp mucho mayor en A2 y A3 y la parte **I** para llevar ese error a cero.
+2. **Los ejes son muy distintos.** A2 carga casi 40 N·m y A6 casi nada. No sirve una misma ganancia para los seis.
+
+## Decisiones propuestas (confirmar antes de la fase 1)
+
+| # | Decisión | Propuesta | Alternativa |
+|---|---|---|---|
+| D1 | Cómo se agrupan los ejes | **Un solo `pid_controller` con los 6 ejes** (`dof_names`), como en clases | Un controlador por eje: seis archivos de configuración para lo mismo |
+| D2 | La pinza | **Se queda con control de posición** (`gripper_controller`). El pedido es para las articulaciones del brazo, y `gz_ros2_control` admite interfaces distintas en cada junta | PID también en los dedos: más ganancias que sintonizar en dos juntas de 30 g |
+| D3 | Qué compara el PID | **Empezar con `["position"]`**, como en clases. En la fase 2 se prueba `["position", "velocity"]`, que calcula la D con la velocidad medida y no derivando el error | Ir directo a posición y velocidad |
+| D4 | Arranque | **Gazebo parte en pausa y se reanuda cuando el PID está activo.** Con esfuerzo, entre que aparece el robot y se activa el controlador nadie empuja los motores, y el brazo cae por su peso | Dejar que caiga y que el PID lo levante: puede golpear el pedestal |
+| D5 | Frecuencia del lazo | **Subir `update_rate` de 100 a 1000 Hz.** Un PID de torque necesita ciclos cortos; la muñeca tiene muy poca inercia y a 100 Hz puede oscilar | Mantener 100 Hz y bajar las ganancias de la muñeca |
+| D6 | Compensación de gravedad | **Sin compensación explícita: la parte I absorbe el peso** | Un término propio que precalcule el torque de gravedad con el URDF: más exacto, más código |
+
+## Fases
+
+Cada fase termina con una verificación concreta y un commit en `main`. El tag `entrega-evaluacion-1` queda intacto como respaldo.
+
+### Fase 0: Preparación y línea base
+
+- Confirmar D1 a D6.
+- Medir el control actual (posición) con un **escalón** de 0,2 rad en cada eje: sobrepaso, tiempo de asentamiento y error final. Es la referencia para comparar.
+- Crear `scripts/prueba_escalon.py`. Manda un escalón por eje, graba `/joint_states` y calcula esas tres métricas. Sirve tanto para la línea base como para sintonizar.
+- **Hecho cuando:** existe la tabla de la línea base y el script la reproduce.
+
+### Fase 1: Interfaz de esfuerzo y PID que sostiene el brazo
+
+- **`ros2_control.xacro`:** `joint_1` a `joint_6` pasan a interfaz de comando `effort`, con estados `position`, `velocity` y `effort`. La pinza no cambia (D2). HOME se mantiene como `initial_value` del estado `position`.
+- **`controllers.yaml`:** se reemplaza `arm_controller` por `pid_controller` (6 ejes, `command_interface: effort`) y `update_rate` pasa a 1000 Hz (D5).
+- **Ganancias de partida**, calculadas y no adivinadas:
+  - **Kp:** la que deja menos de 1° de error con el peor torque de la Tabla 1, del orden de 2000 N·m/rad en A2, 700 en A3 y menos en la muñeca.
+  - **Kd:** cerca del amortiguamiento crítico, 2·√(Kp·I_eje), con la inercia de lo que mueve cada eje.
+  - **Saturación:** `u_clamp_min/max` en ± el `effort` del URDF de cada eje.
+- **`gazebo_launch.py`:** Gazebo parte en pausa y se reanuda cuando el `pid_controller` queda activo (D4). Se verifica cuál es el tópico de referencia (se espera `/pid_controller/reference`).
+- **Hecho cuando:**
+  - El brazo arranca y **se mantiene en HOME 60 s** con menos de 1° de error en cada eje.
+  - También se sostiene en la pose estirada, el peor caso de la Tabla 1.
+  - `ros2 control list_controllers` muestra `pid_controller` activo.
+
+### Fase 2: Sintonía eje por eje
+
+- Con `prueba_escalon.py`, ajustar las ganancias de cada eje: subir P hasta la rapidez deseada, D para quitar oscilación e I con su límite (`i_clamp`) para el error final.
+- Probar D3 (`["position", "velocity"]`) y quedarse con la que dé mejor respuesta.
+- **Criterio para cada eje**, con un escalón de 0,2 rad:
+  - sobrepaso menor que 10 %;
+  - asentamiento menor que 1 s;
+  - error final menor que 0,5°;
+  - sin oscilación sostenida.
+- **Hecho cuando:** la tabla final de ganancias y métricas cumple el criterio en los 6 ejes, y hay un gráfico de la respuesta al escalón de cada eje.
+
+### Fase 3: `arm_commander` manda referencias al PID
+
+- `arm_commander` publica en la referencia del PID (`control_msgs/MultiDOFCommand`, con `dof_names` y `values`) en vez de `/arm_controller/commands`. La lógica de teclado, joystick, límites blandos y HOME no cambia: solo el mensaje de salida.
+- Agregar `control_msgs` a las dependencias de `kr4_bringup`.
+- Actualizar `teleop.yaml` si hace falta y los tests de consistencia: los ejes de `teleop.yaml` deben coincidir con `dof_names` del PID. Los tests que hoy miran `arm_controller` pasan a mirar `pid_controller`.
+- **Hecho cuando:**
+  - `colcon test` pasa.
+  - El teclado y el joystick mueven el brazo en Gazebo.
+  - La tecla `h` vuelve a HOME.
+
+### Fase 4: Pruebas de todo el sistema
+
+- `scripts/integration_test.py` con el PID, ajustando las tolerancias solo si la sintonía de la fase 2 lo justifica.
+- Revalidar con el PID lo que ya se había medido con posición:
+  - HOME estable 60 s.
+  - Cámara e IMU publicando.
+  - Llegada al cubo rojo sin moverlo.
+- Prueba en un PC limpio (`scripts/clean_room_test.sh`).
+- **Hecho cuando:** todo pasa, y la nueva evidencia queda en `docs/evidencia/`.
+
+### Fase 5: Documentación y presentación
+
+- **`DOCUMENTACION.md`:**
+  - §5.6, ros2_control: interfaz de esfuerzo, `pid_controller`, la tabla de ganancias y la fórmula del PID con las unidades de cada término.
+  - §7: respuesta al escalón antes y después.
+  - §8: los problemas que aparezcan.
+  - §10.
+- **Resto de documentos:** el README, el capítulo 8 de la guía de estudio y el `PLAN_KR4.md`.
+- **Presentación:** las láminas de control pasan a mostrar el lazo PID, las ganancias y la respuesta medida.
+- Regenerar el tutorial y la guía (PDF y DOCX) y la presentación.
+- **Hecho cuando:** ningún documento dice que el proyecto no tiene PID.
+
+### Fase 6: Nueva entrega
+
+- Generar el zip, repetir la prueba en limpio sobre ese zip y crear el tag `entrega-evaluacion-1-pid`.
+- **Hecho cuando:** el zip compila y pasa todas las pruebas en un contenedor limpio.
+
+## Riesgos
+
+1. **El brazo oscila o se cae durante la sintonía.** El torque mal sintonizado en un brazo de 26 kg es inestable. Mitigación: ganancias de partida calculadas, saturación en el límite de cada eje y pruebas de a un eje.
+2. **Caída al arrancar.** Mientras el PID no está activo, nadie sostiene el brazo. Mitigación: D4 (Gazebo en pausa).
+3. **Integral acumulada (windup).** Si el brazo choca o se satura, la parte I sigue sumando y luego da un tirón. Mitigación: `i_clamp` y `antiwindup` en cada eje.
+4. **Costo de CPU a 1000 Hz.** Puede bajar el factor de tiempo real de la simulación, sobre todo en el contenedor sin GPU. Mitigación: medirlo en la fase 1 y bajar a 500 Hz si hace falta.
+5. **Diferencias con el ejemplo de clases.** Ganancias, frecuencia y arranque en pausa no son iguales a los de clases. Cada diferencia se documenta con su razón medida, para poder defenderla.
