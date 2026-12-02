@@ -74,7 +74,7 @@ El proyecto cumple la pauta completa en simulación. Lo único que depende de ha
 | R11 | Estructura de carpetas | Estándar ROS 2 (Anexo A) | Revisión | ✅ |
 | R12 | Presentación PDF + editable, ≤ 15 min | `presentacion/` (Beamer, plantilla USACH) | Checklist de formato | ✅ |
 | R13 | Tutorial PDF + editable | Este documento: `DOCUMENTACION.md` (editable) y `docs/tutorial/` (PDF y DOCX) | Checklist de formato | ✅ |
-| R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 51 tests, 6 pasos de integración | ✅ |
+| R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 55 tests, 6 pasos de integración | ✅ |
 
 ---
 
@@ -474,7 +474,7 @@ Si no se quiere compilar el agente, `agent:=docker` usa la imagen oficial `micro
 ### 6.5 Pruebas
 
 ```bash
-colcon test && colcon test-result --verbose       # 51 tests
+colcon test && colcon test-result --verbose       # 55 tests
 python3 scripts/integration_test.py              # con la simulación en marcha
 ./scripts/clean_room_test.sh                     # PC limpio con Docker (10 a 15 min)
 ./scripts/make_release.sh                        # genera cesar_olivares_2026_2.zip
@@ -490,13 +490,13 @@ python3 scripts/integration_test.py              # con la simulación en marcha
 
 | Prueba | Qué comprueba | Resultado |
 |---|---|---|
-| `colcon test` | 51 tests: lógica de control, consistencia entre URDF y YAML, modelo contra la hoja de datos, estilo (flake8, pep257, copyright) | 51 de 51, 0 fallas |
+| `colcon test` | 55 tests: lógica de control, consistencia entre URDF y YAML, modelo contra la hoja de datos, estilo (flake8, pep257, copyright) | 55 de 55, 0 fallas |
 | `test_robot_model.py` | Rangos de los 6 ejes, altura del pedestal, TCP en HOME, alcance, pinza, sensores | Pasa |
 | `scripts/integration_test.py` | 6 pasos con la simulación corriendo: teclado, joystick, zona muerta, saturación y HOME | Los 6 pasos coinciden |
 | `scripts/prueba_escalon.py` | Escalón de 0,2 rad en cada eje, desde HOME y con el brazo estirado | Sobrepaso ≤ 4,8 %, asentamiento ≤ 0,30 s, error final ≤ 0,06° (Tabla 7) |
 | `scripts/prueba_sostener_pid.py` | El PID sostiene el brazo contra la gravedad, 60 s en HOME y 20 s estirado | 0,00° de desvío; torque igual al de gravedad calculado |
 | `scripts/probar_alcance.py` | Los 3 objetos de la mesa, con la referencia en rampa | 15 puntos a menos de 0,3°; cubo rojo intacto |
-| Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep`, `colcon build`, `colcon test`, `bringup_launch.py` y la prueba de integración, desde el zip | Pasó completa: 51 tests, 3 controladores activos, 6 pasos de integración |
+| Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep`, `colcon build`, `colcon test`, `bringup_launch.py` y la prueba de integración, desde el zip | Pasó completa: 55 tests, 3 controladores activos, 6 pasos de integración |
 
 ### 7.2 Estabilidad en HOME
 

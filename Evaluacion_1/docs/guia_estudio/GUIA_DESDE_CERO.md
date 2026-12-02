@@ -949,7 +949,7 @@ ros2 run kr4_control keyboard_teleop             # en otra terminal (necesita un
 
 ### 16.2 Las pruebas: qué se prueba y con qué
 
-**51 pruebas automáticas** (`colcon test`), sin abrir Gazebo:
+**55 pruebas automáticas** (`colcon test`), sin abrir Gazebo:
 
 | Grupo | Cantidad | Qué comprueban |
 |---|---|---|
@@ -970,7 +970,7 @@ ros2 run kr4_control keyboard_teleop             # en otra terminal (necesita un
 | `probar_alcance.py` | lleva la pinza a los 3 objetos y mide el error y si los mueve |
 | `figuras_ciclo.py` | graba un ciclo de movimiento y dibuja las figuras de la documentación |
 
-**Prueba en un PC limpio** (`clean_room_test.sh`): un contenedor Docker con `ros:jazzy` sin nada instalado descomprime el zip de entrega, instala dependencias con `rosdep`, compila, corre los 51 tests, levanta la simulación y ejecuta la prueba de integración. Es la forma de comprobar que el profesor podrá reproducir todo.
+**Prueba en un PC limpio** (`clean_room_test.sh`): un contenedor Docker con `ros:jazzy` sin nada instalado descomprime el zip de entrega, instala dependencias con `rosdep`, compila, corre los 55 tests, levanta la simulación y ejecuta la prueba de integración. Es la forma de comprobar que el profesor podrá reproducir todo.
 
 **Un consejo práctico:** si tienes otra simulación de ROS 2 corriendo (por ejemplo, el hexápodo), usa `export ROS_DOMAIN_ID=42` en las terminales de este proyecto. Dos simulaciones en el mismo dominio se mezclan los tópicos y las pruebas dan resultados raros.
 
@@ -984,7 +984,7 @@ Todo lo que se afirma tiene una medición detrás. Las fuentes están en `docs/e
 
 | Qué | Resultado | Cómo se midió |
 |---|---|---|
-| Pruebas automáticas | 51 de 51 | `colcon test` |
+| Pruebas automáticas | 55 de 55 | `colcon test` |
 | Rangos de los 6 ejes | coinciden con la hoja de datos | `test_robot_model.py` |
 | Alcance del brazo | 601 mm | `test_robot_model.py` |
 | TCP en HOME | (385, 0, 640) mm sobre la base | `test_robot_model.py` y `tf2_echo` |
@@ -1205,7 +1205,7 @@ Las 6 juntas pasaron a interfaz de esfuerzo, se agregó el `pid_controller` con 
 ### G. Pruebas y honestidad
 
 **¿Cómo saben que funciona?**
-51 pruebas automáticas, una prueba de integración de 6 pasos en la simulación, mediciones de la respuesta al escalón y de la estabilidad en HOME, y una prueba en un contenedor limpio de Docker que repite todo desde el zip.
+55 pruebas automáticas, una prueba de integración de 6 pasos en la simulación, mediciones de la respuesta al escalón y de la estabilidad en HOME, y una prueba en un contenedor limpio de Docker que repite todo desde el zip.
 
 **¿Qué falta o qué no se pudo comprobar?**
 La ESP32 real, el teclado en una terminal real (se probó con los mismos mensajes), y el cubo verde y el cilindro azul: con rampa la pinza llega a los dos, pero el verde (girado 29°) no cabe limpio entre los dedos y el cilindro termina a 220 mm de su lugar.
@@ -1231,7 +1231,7 @@ No planifica trayectorias, no hace PTP a las velocidades del robot real, no usa 
 | `arm_commander` | paso 0,05 rad; joystick 0,5 rad/s; zona muerta 0,1; watchdog 0,2 s; margen 0,02 rad; HOME a 0,8 rad/s |
 | Respuesta al escalón de 0,2 rad | sobrepaso ≤ 4,8 %; asentamiento ≤ 0,30 s; error final ≤ 0,06° |
 | HOME 60 s | 0,00° de desvío (59.972 muestras) |
-| Pruebas | 51 automáticas; 6 pasos de integración |
+| Pruebas | 55 automáticas; 6 pasos de integración |
 | Cubo rojo con rampa de 2 s | 0,0 mm movido; 15 puntos a < 0,3° |
 
 ---

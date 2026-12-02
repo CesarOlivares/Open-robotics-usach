@@ -214,12 +214,12 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
 
   | Prueba | Resultado | Evidencia |
   |---|---|---|
-  | `colcon test` | 51 de 51, 0 fallas | log de la prueba en limpio |
+  | `colcon test` | 55 de 55, 0 fallas | log de la prueba en limpio |
   | HOME recién lanzado, 60 s | 0,00° de desvío en los 6 ejes (59.972 muestras a 1 kHz) | `pid_fase4_gazebo.txt` |
   | Sensores | IMU 98,3 Hz, cámara 14,5 Hz | `pid_fase4_gazebo.txt` |
   | `integration_test.py` | los 6 pasos coinciden | `pid_fase4_integracion.txt` |
   | Alcance (`probar_alcance.py`) | los 15 puntos a menos de 0,3° de lo pedido; el cubo rojo no se mueve (0,0 mm) | `pid_fase4_gazebo.txt` |
-  | Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep` sin errores, 51 tests, 3 controladores activos, cámara 12,6 Hz e IMU 99,2 Hz, 6 pasos de integración | `prueba_en_limpio_pid_2026-12-02.log` |
+  | Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep` sin errores, 55 tests, 3 controladores activos, cámara 12,6 Hz e IMU 99,2 Hz, 6 pasos de integración | `prueba_en_limpio_pid_2026-12-02.log` |
 
   - **No hizo falta tocar las tolerancias** de `integration_test.py`: los valores esperados de la entrega original siguen valiendo con el PID.
   - **Nuevo script** `scripts/probar_alcance.py`: lleva la pinza a cada objeto de la mesa y mide el error de cada punto y cuánto se mueve el objeto, leyendo la posición con `gz topic`.
@@ -241,10 +241,16 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
 - **Resultado de la documentación (2 dic 2026):**
   - `DOCUMENTACION.md`: §4 (flujo del comando con la referencia y el torque), §5.6 reescrita (interfaz de esfuerzo, `pid_controller`, fórmula, de dónde salen las ganancias, Tabla 5 de ganancias, historia de la sintonía, escalón antes y después), §5.7, §7 (tests: 51; HOME 60 s a 1 kHz; sensores; alcance con rampa), §8 (8.2, 8.3, 8.6 y la nueva 8.9), tabla de problemas, límites y trabajo futuro. Las tablas y figuras se renumeraron.
   - **Figuras regeneradas con el PID:** grafo de nodos (con `pid_controller` y `/pid_controller/reference`), respuesta articular medida y IMU. La figura de respuesta ya no dice 6,4° de retraso: con el PID la diferencia máxima entre referencia y medido es de 4,2° (la rampa del joystick) y unos 2,9° en los saltos del teclado. Nuevo: `docs/img/escalon_pid.png`. Para regenerarlas: `scripts/figuras_ciclo.py`.
-  - `README.md`: sección del control PID con la tabla de ganancias y el resultado; 51 tests; limitaciones al día.
+  - `README.md`: sección del control PID con la tabla de ganancias y el resultado; 55 tests; limitaciones al día.
   - `docs/guia_estudio/GUIA_DESDE_CERO.md`: el capítulo 8 pasó de «qué tiene (y qué no)» a «cómo lo usa nuestro proyecto», con el diseño de las ganancias y los problemas que aparecieron; también el capítulo 7, el resumen, las preguntas del profesor y el glosario.
   - `PLAN_KR4.md` lleva un aviso al inicio que remite a este plan.
 - **Pendiente de la fase 5:** las láminas de control de la presentación (`presentacion/frames.tex`) siguen mostrando el control por posición y el `arm_controller`.
+
+### Fase 5b: El control pasa a su propio paquete (2 dic 2026)
+
+- **Motivo:** el workspace del profe (`open_ws`) separa `arm_robot_description` y `arm_robot_controller`. Se adopta su estructura para que el proyecto se lea igual que lo visto en clases.
+- **Cambio:** nuevo paquete `kr4_control` (ament_python) con `controllers.yaml`, `teleop.yaml`, `arm_commander`, `arm_logic` y `keyboard_teleop`. `kr4_bringup` queda como ament_cmake con launch, bridge, mundo y RViz. `test_robot_model.py` pasa a `kr4_description`; el test del bridge, a `kr4_bringup`. Los comandos de usuario no cambian, salvo `ros2 run kr4_control keyboard_teleop`.
+- **Resultado:** `colcon test` 55 de 55 (cuenta de colcon, que incluye los envoltorios de ctest) y los 6 pasos de integración, sin cambios en los valores.
 
 ### Fase 6: Nueva entrega
 
