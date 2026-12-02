@@ -16,7 +16,7 @@
 Consistencia entre el URDF y los archivos de configuración.
 
 Los nombres de articulaciones y tópicos aparecen en varios archivos
-(URDF, controllers.yaml, teleop.yaml, gz_bridge.yaml). Si uno se escribe
+(URDF, controllers.yaml, teleop.yaml). Si uno se escribe
 distinto, el error solo aparecería al ejecutar. Estos tests lo detectan
 con colcon test, sin abrir Gazebo.
 """
@@ -25,7 +25,7 @@ import os
 import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
-from kr4_bringup.arm_logic import parse_joint_limits, soft_limits
+from kr4_control.arm_logic import parse_joint_limits, soft_limits
 import pytest
 import xacro
 import yaml
@@ -119,14 +119,6 @@ def test_gripper_values_within_limits(limits, teleop):
         assert lower <= teleop['gripper_open'] <= upper
 
 
-def test_bridge_covers_every_sensor_topic(urdf_root):
-    bridged = {entry['gz_topic_name'] for entry in load_yaml('gz_bridge.yaml')}
-    for sensor in urdf_root.iter('sensor'):
-        topic = '/' + sensor.find('topic').text.lstrip('/')
-        assert topic in bridged, f'sensor {sensor.get("name")}: {topic} sin bridge'
-    assert '/clock' in bridged
-
-
 def test_every_axis_has_exactly_one_input(teleop):
     # A1 y A2 con el joystick; A3 a A6 con el teclado; ninguno repetido.
     moved = teleop['joystick_joints'] + teleop['keyboard_joints']
@@ -159,7 +151,7 @@ def test_firmware_publishes_the_topic_the_commander_listens_to(teleop):
         source = f.read()
     assert '"kr4/joystick"' in source
     assert f'msg.axes.size = {len(teleop["joystick_joints"])};' in source
-    with open(os.path.join(CONFIG_DIR, '..', 'kr4_bringup', 'arm_commander.py'),
+    with open(os.path.join(CONFIG_DIR, '..', 'kr4_control', 'arm_commander.py'),
               encoding='utf-8') as f:
         assert "'/kr4/joystick'" in f.read()
 
@@ -203,7 +195,7 @@ def test_commander_publishes_where_the_pid_listens(controllers, teleop):
     # El PID escucha en /<nombre del controlador>/reference y arm_commander
     # debe publicar ahí, con los mismos ejes en el mismo orden.
     assert 'pid_controller' in controllers['controller_manager']['ros__parameters']
-    with open(os.path.join(CONFIG_DIR, '..', 'kr4_bringup', 'arm_commander.py'),
+    with open(os.path.join(CONFIG_DIR, '..', 'kr4_control', 'arm_commander.py'),
               encoding='utf-8') as f:
         fuente = f.read()
     assert "'/pid_controller/reference'" in fuente

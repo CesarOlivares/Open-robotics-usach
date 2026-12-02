@@ -14,7 +14,7 @@
 
 """Tests unitarios de los cálculos de arm_logic (sin ROS)."""
 
-from kr4_bringup.arm_logic import (apply_deadzone, apply_step, clamp,
+from kr4_control.arm_logic import (apply_deadzone, apply_step, clamp,
                                    integrate_velocity, parse_joint_limits,
                                    soft_limits, step_toward)
 import pytest
@@ -88,7 +88,7 @@ def test_step_toward_reaches_goal_without_overshoot():
 
 
 def test_keyboard_mapping():
-    from kr4_bringup.keyboard_teleop import key_to_joy
+    from kr4_control.keyboard_teleop import key_to_joy
     assert key_to_joy('w') == ([1.0, 0.0, 0.0, 0.0], [0, 0])
     assert key_to_joy('F') == ([0.0, -1.0, 0.0, 0.0], [0, 0])
     assert key_to_joy('t') == ([0.0, 0.0, 1.0, 0.0], [0, 0])

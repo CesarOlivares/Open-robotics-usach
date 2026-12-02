@@ -29,7 +29,7 @@ La primera vez, `rosdep` pide `sudo rosdep init && rosdep update`. Debería abri
 | Ver solo el modelo, con un slider por eje | `ros2 launch kr4_description display_launch.py` |
 | Simulación completa | `ros2 launch kr4_bringup bringup_launch.py` |
 | Simulación sin ventanas (pruebas) | `ros2 launch kr4_bringup bringup_launch.py headless:=true use_rviz:=false` |
-| Mover el brazo con el teclado (otra terminal) | `ros2 run kr4_bringup keyboard_teleop` |
+| Mover el brazo con el teclado (otra terminal) | `ros2 run kr4_control keyboard_teleop` |
 | Simular el joystick sin ESP32 | `ros2 topic pub -r 20 /kr4/joystick sensor_msgs/msg/Joy "{axes: [0.5, 0.0]}"` |
 | Usar la ESP32 real | `ros2 launch kr4_bringup bringup_launch.py use_microros:=true serial_port:=/dev/ttyUSB0` |
 
@@ -53,7 +53,8 @@ Para usar la ESP32 hay que compilar el agente micro-ROS una vez y cargar el firm
 ```
 Evaluacion_1/
 ├── src/kr4_description/    el modelo: URDF/xacro, mallas de KUKA, RViz
-├── src/kr4_bringup/        simulación, controladores, nodos y micro-ROS
+├── src/kr4_control/        controladores (PID), arm_commander y teleoperación
+├── src/kr4_bringup/        launch, Gazebo, bridge, mundo y micro-ROS
 ├── firmware/kr4_joystick/  firmware de la ESP32
 ├── referencias_kuka/       URDF y mallas de KUKA, sin modificar, con su licencia
 ├── scripts/                prueba de integración, prueba en limpio, zip de entrega
@@ -67,7 +68,7 @@ Un comando de usuario viaja así: una tecla o el joystick llegan a `arm_commande
 
 ## Parámetros principales
 
-Se editan en `src/kr4_bringup/config/teleop.yaml`, sin recompilar el firmware.
+Se editan en `src/kr4_control/config/teleop.yaml`, sin recompilar el firmware.
 
 | Parámetro | Valor | Unidad | Descripción |
 |---|---|---|---|
@@ -81,7 +82,7 @@ Se editan en `src/kr4_bringup/config/teleop.yaml`, sin recompilar el firmware.
 
 ## Control PID de las articulaciones
 
-El brazo (A1 a A6) se controla por **esfuerzo**: un `pid_controller` calcula, para cada eje, el torque a partir del error entre la referencia y la posición medida. Las ganancias están en `src/kr4_bringup/config/controllers.yaml`, con su cálculo explicado en el mismo archivo, y la saturación coincide con el esfuerzo máximo de cada eje del URDF de KUKA.
+El brazo (A1 a A6) se controla por **esfuerzo**: un `pid_controller` calcula, para cada eje, el torque a partir del error entre la referencia y la posición medida. Las ganancias están en `src/kr4_control/config/controllers.yaml`, con su cálculo explicado en el mismo archivo, y la saturación coincide con el esfuerzo máximo de cada eje del URDF de KUKA.
 
 | Eje | p | i | d |
 |---|---|---|---|

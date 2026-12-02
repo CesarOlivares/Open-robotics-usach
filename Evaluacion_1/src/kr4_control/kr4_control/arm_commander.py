@@ -49,7 +49,7 @@ import signal
 from typing import Dict, List, Optional
 
 from control_msgs.msg import MultiDOFCommand
-from kr4_bringup.arm_logic import (apply_deadzone, apply_step,
+from kr4_control.arm_logic import (apply_deadzone, apply_step,
                                    integrate_velocity, parse_joint_limits,
                                    soft_limits, step_toward)
 import rclpy
@@ -246,7 +246,7 @@ class ArmCommander(Node):
 
 
 def main(args=None) -> None:
-    """Punto de entrada: ros2 run kr4_bringup arm_commander."""
+    """Punto de entrada: ros2 run kr4_control arm_commander."""
     # Cierre ordenado con Ctrl+C (o con el SIGINT que envía el launch).
     #
     # El manejador de señales NO lanza una excepción: solo levanta una

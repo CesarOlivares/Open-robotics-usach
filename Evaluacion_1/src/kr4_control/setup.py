@@ -17,28 +17,26 @@ import os
 
 from setuptools import find_packages, setup
 
-package_name = 'kr4_bringup'
+package_name = 'kr4_control'
 
 setup(
     name=package_name,
     version='0.1.0',
     packages=find_packages(exclude=['test']),
     # Archivos que no son código Python: se copian a
-    # install/kr4_bringup/share/kr4_bringup/<carpeta>.
+    # install/kr4_control/share/kr4_control/config.
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        (os.path.join('share', package_name, 'launch'), glob('launch/*_launch.py')),
         (os.path.join('share', package_name, 'config'), glob('config/*')),
-        (os.path.join('share', package_name, 'worlds'), glob('worlds/*.sdf')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='Cesar Olivares Lavalovich',
     maintainer_email='228733522+CesarOlivares@users.noreply.github.com',
-    description='Simulación en Gazebo, ros2_control, teleoperación y micro-ROS '
-                'del brazo KUKA KR 4 R600.',
+    description='Control del brazo KUKA KR 4 R600: PID por esfuerzo, '
+                'arm_commander y teleoperación.',
     license='Apache-2.0',
     extras_require={
         'test': [
@@ -47,8 +45,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'arm_commander = kr4_bringup.arm_commander:main',
-            'keyboard_teleop = kr4_bringup.keyboard_teleop:main',
+            'arm_commander = kr4_control.arm_commander:main',
+            'keyboard_teleop = kr4_control.keyboard_teleop:main',
         ],
     },
 )

@@ -127,19 +127,19 @@ El último comando es lo que usamos para probar el joystick sin la ESP32: nos ha
 
 Dice cómo se llama, cuál es su tipo de compilación y de qué otros paquetes depende. Con esa lista, el comando `rosdep install` instala solo lo que falta en un PC nuevo.
 
-**Los dos paquetes de nuestro proyecto.**
+**Los tres paquetes de nuestro proyecto.**
 
-| | `kr4_description` | `kr4_bringup` |
-|---|---|---|
-| Para qué | El **modelo** del robot | Hacerlo **funcionar**: simulación, control, nodos |
-| Tipo | `ament_cmake` | `ament_python` |
-| Qué lleva | `urdf/` (los xacro), `meshes/` (las mallas 3D), `launch/` y `rviz/` (para verlo) | `launch/`, `config/` (controladores, teleop, bridge), `worlds/`, y el código Python de los nodos |
-| Archivo de armado | `CMakeLists.txt`: solo dice qué carpetas copiar | `setup.py`: dice qué carpetas copiar y qué programas se pueden ejecutar |
-| Código propio | Ninguno: son puros archivos de descripción | `arm_commander`, `keyboard_teleop` |
+| | `kr4_description` | `kr4_control` | `kr4_bringup` |
+|---|---|---|---|
+| Para qué | El **modelo** del robot | **Controlarlo**: PID y nodos de comando | **Arrancar** la simulación |
+| Tipo | `ament_cmake` | `ament_python` | `ament_cmake` |
+| Qué lleva | `urdf/` (los xacro), `meshes/` (las mallas 3D), `launch/` y `rviz/` | `config/` (`controllers.yaml`, `teleop.yaml`) y el código Python de los nodos | `launch/`, `config/` (bridge, RViz) y `worlds/` |
+| Archivo de armado | `CMakeLists.txt`: solo dice qué carpetas copiar | `setup.py`: carpetas a copiar y programas ejecutables | `CMakeLists.txt`: solo dice qué carpetas copiar |
+| Código propio | Ninguno: son puros archivos de descripción | `arm_commander`, `keyboard_teleop` | Ninguno: solo launch y configuración |
 
 **"Tipo" ament_cmake o ament_python** es solo el sistema con que se arma la caja. `ament_cmake` sirve para C++ y para cajas de puros archivos, como la nuestra del modelo. `ament_python` sirve para código en Python. Para quien está estudiando no cambia nada: los dos se arman con el mismo comando.
 
-**Por qué dos y no uno.** Separamos el modelo de la simulación. Así el modelo se puede llevar a otro lado (por ejemplo, a la interfaz visual de otro ramo) sin cargar con Gazebo, los controladores ni los nodos.
+**Por qué tres y no uno.** Cada caja tiene un solo trabajo. El modelo se puede llevar a otro lado (por ejemplo, a la interfaz visual de otro ramo) sin cargar con Gazebo ni controladores; el control se puede cambiar (otras ganancias, otro controlador) sin tocar el modelo ni el arranque. Es la misma división del workspace de clases (`arm_robot_description` y `arm_robot_controller`). El controlador en sí, `pid_controller`, no lo escribimos: viene en `ros2_controllers`; `kr4_control` lo configura y le manda las referencias.
 
 **Los paquetes de otros también existen.** Cuando el launch usa `ros_gz_sim`, `controller_manager` o `robot_state_publisher`, esos son **paquetes que ya vienen instalados** con ROS 2 (en `/opt/ros/jazzy`). Nosotros no los escribimos: los pedimos en el `package.xml` y los usamos por su nombre.
 
@@ -149,6 +149,7 @@ Dice cómo se llama, cuál es su tipo de compilación y de qué otros paquetes d
 Evaluacion_1/              ← el workspace: la repisa donde están todas las cajas
 ├── src/                   ← aquí viven los paquetes (las cajas)
 │   ├── kr4_description/
+│   ├── kr4_control/
 │   └── kr4_bringup/
 ├── build/ install/ log/   ← los crea colcon; no se editan ni se suben a git
 ```
@@ -160,9 +161,9 @@ Evaluacion_1/              ← el workspace: la repisa donde están todas las ca
 **Comprobarlo con tus ojos.**
 
 ```bash
-ros2 pkg list | grep kr4              # debe mostrar kr4_description y kr4_bringup
+ros2 pkg list | grep kr4              # debe mostrar kr4_description, kr4_control y kr4_bringup
 ros2 pkg prefix kr4_description       # dónde quedó instalado
-ros2 pkg executables kr4_bringup      # los programas que trae: arm_commander y keyboard_teleop
+ros2 pkg executables kr4_control      # los programas que trae: arm_commander y keyboard_teleop
 ```
 
 **Dónde se nota el nombre del paquete en el proyecto.** En tres lugares que ya viste, y los tres son la misma idea:
@@ -505,7 +506,7 @@ La Parte I explicó las piezas en general, con el proyecto como ejemplo. Esta pa
 
 | # | Requisito | Dónde se cumple |
 |---|---|---|
-| R1 | Paquete con sus directorios | `kr4_description` y `kr4_bringup` |
+| R1 | Paquete con sus directorios | `kr4_description`, `kr4_control` y `kr4_bringup` |
 | R2 | Robot articulado en URDF/XACRO | `robot.xacro` y los archivos que incluye |
 | R3 | Modelo en RViz | `display_launch.py` |
 | R4 | `joint_state_publisher` | `joint_state_publisher_gui`, sliders que parten en HOME |
@@ -531,12 +532,14 @@ Evaluacion_1/
 │   ├── launch/display_launch.py   RViz + sliders
 │   ├── config/home_pose.yaml   posición inicial de los sliders
 │   └── rviz/display.rviz
-├── src/kr4_bringup/            HACERLO FUNCIONAR (ament_python)
+├── src/kr4_control/            CONTROLARLO (ament_python)
+│   ├── config/                 controllers.yaml (PID), teleop.yaml
+│   ├── kr4_control/            arm_commander, arm_logic, keyboard_teleop
+│   └── test/                   28 pruebas
+├── src/kr4_bringup/            ARRANCAR LA SIMULACIÓN (ament_cmake)
 │   ├── launch/                 gazebo_launch, bringup_launch, microros_agent_launch
-│   ├── config/                 controllers.yaml (PID), teleop.yaml, gz_bridge.yaml, bringup.rviz
-│   ├── worlds/workcell.sdf     suelo, mesa y tres objetos
-│   ├── kr4_bringup/            arm_commander, arm_logic, keyboard_teleop
-│   └── test/                   41 pruebas
+│   ├── config/                 gz_bridge.yaml, bringup.rviz
+│   └── worlds/workcell.sdf     suelo, mesa y tres objetos
 ├── firmware/kr4_joystick/      ESP32 + micro-ROS
 ├── referencias_kuka/           el URDF de KUKA sin modificar, con su licencia
 ├── scripts/                    pruebas y herramientas
@@ -703,7 +706,7 @@ El archivo declara también el plugin de hardware `gz_ros2_control/GazeboSimSyst
 ```bash
 xacro src/kr4_description/urdf/robot.xacro > /tmp/kr4.urdf && check_urdf /tmp/kr4.urdf
 ros2 launch kr4_description display_launch.py       # sliders y RViz
-python3 -m pytest src/kr4_bringup/test/test_robot_model.py
+python3 -m pytest src/kr4_description/test/test_robot_model.py
 ```
 
 `test_robot_model.py` compara el modelo con la hoja de datos: rangos de los 6 ejes, altura del pedestal, TCP en HOME (385, 0, 640 mm), alcance de 601 mm, pinza y sensores.
@@ -939,7 +942,7 @@ ESP32 + joystick ──USB serial 115200──► micro_ros_agent ──► /kr4
 cd ~/Open_robotics/Evaluacion_1
 source /opt/ros/jazzy/setup.bash && source install/setup.bash
 ros2 launch kr4_bringup bringup_launch.py        # Gazebo + RViz + control, todo
-ros2 run kr4_bringup keyboard_teleop             # en otra terminal (necesita una terminal propia)
+ros2 run kr4_control keyboard_teleop             # en otra terminal (necesita una terminal propia)
 ```
 
 `bringup_launch.py` acepta argumentos: `headless:=true` (sin ventana), `use_rviz:=false`, `use_microros:=true` con `serial_port:=/dev/ttyUSB0` y `agent:=native` o `docker`.
@@ -951,10 +954,11 @@ ros2 run kr4_bringup keyboard_teleop             # en otra terminal (necesita un
 | Grupo | Cantidad | Qué comprueban |
 |---|---|---|
 | Lógica de control (`test_arm_logic.py`) | 10 | las fórmulas: límites blandos, zona muerta, paso, rampa a HOME, teclas |
-| Consistencia (`test_config_consistency.py`) | 16 | que URDF, `controllers.yaml`, `teleop.yaml`, `gz_bridge.yaml` y el firmware nombren las mismas cosas |
+| Consistencia (`test_config_consistency.py`) | 15 | que URDF, `controllers.yaml`, `teleop.yaml` y el firmware nombren las mismas cosas |
 | Modelo (`test_robot_model.py`) | 12 | rangos contra la hoja de datos, pedestal, TCP en HOME, alcance, pinza, sensores |
-| Estilo en `kr4_bringup` | 3 | flake8, pep257, copyright |
-| Estilo y formato en `kr4_description` | 10 | copyright, flake8, pep257, lint de CMake y xmllint |
+| Estilo en `kr4_control` | 3 | flake8, pep257, copyright |
+| Estilo y formato en `kr4_description` | 13 | copyright, flake8, pep257, lint de CMake y xmllint |
+| Bridge (`test_bridge.py`, en `kr4_bringup`) | 2 | que cada sensor del URDF tenga su puente a ROS |
 
 **Pruebas con la simulación corriendo** (en `scripts/`):
 
@@ -1028,7 +1032,7 @@ Cada problema tiene tres partes: **síntoma, causa, solución**. Son la mejor pa
 | Posición como realimentación del PID | Posición y velocidad | Se probó y no mejora; exigiría mandar más datos |
 | Lazo a 1000 Hz | 100 Hz | La muñeca oscilaría |
 | Pinza de un solo grado de libertad sin `mimic` | Un dedo copiando al otro | DART no implementa `mimic` |
-| Brazo y control en dos paquetes | Uno solo | Reutilizar el modelo (por ejemplo, en la interfaz visual de otro ramo) |
+| Modelo, control y arranque en tres paquetes | Uno solo | Reutilizar el modelo, cambiar el control sin tocar lo demás, y seguir la estructura del workspace de clases |
 | Un solo spawner para los tres controladores | Activarlos en cadena | Acorta el tiempo en que nadie sostiene el brazo |
 
 ---
@@ -1089,8 +1093,8 @@ Agrupadas por tema. Cada respuesta está pensada para decirse en 20 a 40 segundo
 **¿Qué es un nodo y qué es un tópico?**
 Un nodo es un programa que hace una cosa; un tópico es un canal con nombre por donde viajan mensajes con un formato fijo. Uno publica y otro se suscribe, sin conocerse. Por eso se puede reemplazar el teclado por el joystick sin tocar a `arm_commander`: los dos publican `sensor_msgs/Joy`.
 
-**¿Qué es un paquete y por qué hay dos?**
-Es una carpeta con un `package.xml` (nombre y dependencias); ROS la encuentra por nombre, no por ruta. `kr4_description` lleva el modelo y `kr4_bringup`, la simulación y el control. Se separan para poder reutilizar el modelo sin cargar con Gazebo, por ejemplo en la interfaz visual de otro ramo.
+**¿Qué es un paquete y por qué hay tres?**
+Es una carpeta con un `package.xml` (nombre y dependencias); ROS la encuentra por nombre, no por ruta. `kr4_description` lleva el modelo, `kr4_control` el control (PID y nodos de comando) y `kr4_bringup` el arranque de la simulación. Cada uno tiene un solo trabajo, como en el workspace de clases, y así el modelo se reutiliza sin Gazebo ni controladores.
 
 **¿Para qué sirve `source install/setup.bash`?**
 Le dice a esa terminal dónde están los paquetes ya armados. Hay que hacerlo en cada terminal nueva; sin él, ROS no encuentra `kr4_bringup`.

@@ -25,7 +25,7 @@
 
   Argumento:
     controllers_file  ruta absoluta del YAML con los controladores. La
-                      entrega el launch de Gazebo (kr4_bringup).
+                      entrega el launch de Gazebo (kr4_bringup, kr4_control).
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 

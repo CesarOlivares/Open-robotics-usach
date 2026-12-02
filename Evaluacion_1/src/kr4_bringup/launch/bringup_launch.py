@@ -23,7 +23,7 @@ Incluye:
 
 El teclado NO se lanza aquí: necesita leer una terminal, así que se abre
 aparte (igual que teleop_twist_keyboard en la documentación oficial):
-    ros2 run kr4_bringup keyboard_teleop
+    ros2 run kr4_control keyboard_teleop
 
 Uso:
     ros2 launch kr4_bringup bringup_launch.py
@@ -45,7 +45,8 @@ from launch_ros.actions import Node
 def generate_launch_description():
     """Crea la descripción de lanzamiento completa del KR 4 R600."""
     bringup_share = get_package_share_directory('kr4_bringup')
-    teleop_file = os.path.join(bringup_share, 'config', 'teleop.yaml')
+    control_share = get_package_share_directory('kr4_control')
+    teleop_file = os.path.join(control_share, 'config', 'teleop.yaml')
 
     simulation = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -68,7 +69,7 @@ def generate_launch_description():
     )
 
     arm_commander = Node(
-        package='kr4_bringup',
+        package='kr4_control',
         executable='arm_commander',
         parameters=[teleop_file, {'use_sim_time': True}],
         output='screen',

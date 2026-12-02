@@ -35,7 +35,7 @@ Mantener una tecla presionada repite la pulsación (lo hace la terminal),
 así que el brazo avanza un paso por cada repetición.
 
 Uso (en una terminal propia, porque necesita leer el teclado):
-    ros2 run kr4_bringup keyboard_teleop
+    ros2 run kr4_control keyboard_teleop
 """
 
 import select
@@ -119,7 +119,7 @@ def read_key(timeout: float) -> str:
 
 
 def main(args=None) -> None:
-    """Punto de entrada: ros2 run kr4_bringup keyboard_teleop."""
+    """Punto de entrada: ros2 run kr4_control keyboard_teleop."""
     if not sys.stdin.isatty():
         print('keyboard_teleop necesita una terminal interactiva: '
               'ejecútalo con "ros2 run" en una terminal propia.')

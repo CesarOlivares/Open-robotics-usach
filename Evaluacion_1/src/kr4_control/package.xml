@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>kr4_control</name>
+  <version>0.1.0</version>
+  <description>Control del brazo KUKA KR 4 R600: PID por esfuerzo, arm_commander y teleoperación.</description>
+  <maintainer email="228733522+CesarOlivares@users.noreply.github.com">Cesar Olivares Lavalovich</maintainer>
+  <license>Apache-2.0</license>
+
+  <!-- ros2_control: controladores -->
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>position_controllers</exec_depend>
+  <!-- PID del brazo (control por esfuerzo) -->
+  <exec_depend>pid_controller</exec_depend>
+
+  <!-- Nodos propios (arm_commander, keyboard_teleop) -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <!-- control_msgs/MultiDOFCommand: la referencia del pid_controller -->
+  <exec_depend>control_msgs</exec_depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
+  <!-- test_config_consistency.py: procesa el URDF y lee los YAML -->
+  <test_depend>kr4_description</test_depend>
+  <test_depend>python3-yaml</test_depend>
+  <test_depend>python3-numpy</test_depend>
+  <test_depend>ament_index_python</test_depend>
+  <test_depend>xacro</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

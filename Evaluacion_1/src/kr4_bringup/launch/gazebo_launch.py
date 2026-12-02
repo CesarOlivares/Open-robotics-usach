@@ -66,7 +66,8 @@ def generate_launch_description():
     # Carpeta que contiene kr4_description/ (…/install/share en un workspace
     # aislado, …/install/kr4_description/share con colcon por defecto)
     resource_path = os.path.dirname(description_share)
-    controllers_file = os.path.join(bringup_share, 'config', 'controllers.yaml')
+    control_share = get_package_share_directory('kr4_control')
+    controllers_file = os.path.join(control_share, 'config', 'controllers.yaml')
     bridge_file = os.path.join(bringup_share, 'config', 'gz_bridge.yaml')
     rviz_file = os.path.join(bringup_share, 'config', 'bringup.rviz')
     default_world = os.path.join(bringup_share, 'worlds', 'workcell.sdf')

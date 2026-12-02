@@ -17,6 +17,9 @@ if(BUILD_TESTING)
   # cpplint no aplica: el paquete no tiene código C++.
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+  # Cinemática directa y límites del URDF contra la hoja de datos.
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_robot_model test/test_robot_model.py)
 endif()
 
 ament_package()

@@ -61,7 +61,7 @@ El proyecto cumple la pauta completa en simulación. Lo único que depende de ha
 
 | # | Requisito | Cómo se cumple | Verificación | Estado |
 |--|--------------|------------------------|-------------------|-----|
-| R1 | Paquete con sus directorios | Workspace colcon con `kr4_description` (ament_cmake) y `kr4_bringup` (ament_python) | `colcon build` sin errores | ✅ |
+| R1 | Paquete con sus directorios | Workspace colcon con `kr4_description` (ament_cmake), `kr4_control` (ament_python) y `kr4_bringup` (ament_cmake) | `colcon build` sin errores | ✅ |
 | R2 | Robot articulado en URDF/XACRO | `robot.xacro` con 6 ejes de KUKA, pedestal, pinza y sensores (§5.2) | `check_urdf`, `test_robot_model.py` | ✅ |
 | R3 | Modelo en RViz | `display_launch.py` | Ejecución sin errores | ✅ |
 | R4 | `joint_state_publisher` | `joint_state_publisher_gui`, un slider por eje, parte en HOME | `/joint_states` en HOME | ✅ |
@@ -132,7 +132,7 @@ Antes de escribir código se revisó el modelo contra la hoja de datos. Con todo
 
 El flujo de un comando va de izquierda a derecha en la Figura 1. Una tecla o un movimiento del joystick llega a `arm_commander` como un mensaje `sensor_msgs/Joy`. El nodo suma ese movimiento al ángulo objetivo de cada eje, lo limita al rango permitido y publica los 6 ángulos como **referencia** en `/pid_controller/reference`. El `pid_controller`, que vive dentro de Gazebo, compara esa referencia con el ángulo medido de cada eje y calcula un **torque** con su PID; Gazebo aplica ese torque a la articulación. De vuelta, el `joint_state_broadcaster` publica `/joint_states`, que usan RViz (a través de `robot_state_publisher`), el propio `arm_commander` y el PID.
 
-Se separó la **descripción** (`kr4_description`: modelo, mallas, RViz) del **bringup** (`kr4_bringup`: simulación, control, nodos y micro-ROS). Es la convención de los tutoriales oficiales y de `ros2_control_demos`: el modelo queda reutilizable, por ejemplo para la interfaz visual de otro ramo, sin arrastrar la configuración de simulación.
+Se separó el trabajo en tres paquetes, como en el workspace de clases (`arm_robot_description` y `arm_robot_controller`): la **descripción** (`kr4_description`: modelo, mallas, RViz), el **control** (`kr4_control`: controladores PID, `arm_commander` y teleoperación) y el **bringup** (`kr4_bringup`: launch, Gazebo, bridge, mundo y micro-ROS). El modelo queda reutilizable sin arrastrar la simulación, y el control se puede cambiar sin tocar ni el modelo ni el arranque.
 
 ---
 
@@ -142,12 +142,13 @@ Cada subsección explica una pieza, muestra el fragmento clave y dice cómo comp
 
 ### 5.1 Workspace y paquetes
 
-Un workspace de colcon con dos paquetes:
+Un workspace de colcon con tres paquetes:
 
 | Paquete | Tipo | Contenido |
 |---|---|---|
 | `kr4_description` | ament_cmake | `urdf/` (xacro), `meshes/` (mallas de KUKA), `launch/`, `rviz/`, `config/` |
-| `kr4_bringup` | ament_python | `launch/`, `config/`, `worlds/`, nodos en Python, tests |
+| `kr4_control` | ament_python | `config/` (controllers.yaml, teleop.yaml), nodos `arm_commander` y `keyboard_teleop`, tests |
+| `kr4_bringup` | ament_cmake | `launch/`, `config/` (bridge, RViz), `worlds/` |
 
 Las dependencias están declaradas en los `package.xml`, así que `rosdep install` instala todo lo necesario en un PC nuevo.
 
@@ -186,7 +187,7 @@ Las dependencias están declaradas en los `package.xml`, así que `rosdep instal
 
 ```bash
 xacro src/kr4_description/urdf/robot.xacro > /tmp/kr4.urdf && check_urdf /tmp/kr4.urdf
-python3 -m pytest src/kr4_bringup/test/test_robot_model.py
+python3 -m pytest src/kr4_description/test/test_robot_model.py
 ```
 
 `check_urdf` debe terminar con `Successfully Parsed XML`. El test compara el modelo con la hoja de datos: rangos de los 6 ejes, altura del pedestal, posición del TCP en HOME (385, 0, 640 mm sobre la base) y alcance (601 mm).
@@ -436,7 +437,7 @@ ros2 launch kr4_bringup bringup_launch.py
 
 # Teclado, en otra terminal
 source install/setup.bash
-ros2 run kr4_bringup keyboard_teleop
+ros2 run kr4_control keyboard_teleop
 
 # Joystick simulado, sin ESP32 (eje X → A1, eje Y → A2)
 ros2 topic pub -r 20 /kr4/joystick sensor_msgs/msg/Joy "{axes: [0.5, 0.0]}"
@@ -663,14 +664,15 @@ Evaluacion_1/
 │   │   ├── launch/display_launch.py  RViz + sliders
 │   │   ├── config/home_pose.yaml     posición inicial de los sliders
 │   │   └── rviz/display.rviz
-│   └── kr4_bringup/                  ament_python: simulación, control y nodos
+│   ├── kr4_control/                  ament_python: controladores y nodos de comando
+│   │   ├── config/                   controllers.yaml (PID), teleop.yaml
+│   │   ├── kr4_control/              arm_commander.py, arm_logic.py, keyboard_teleop.py
+│   │   └── test/                     tests unitarios y de consistencia
+│   └── kr4_bringup/                  ament_cmake: arranque de la simulación
 │       ├── launch/                   gazebo_launch.py, bringup_launch.py,
 │       │                             microros_agent_launch.py
-│       ├── config/                   controllers.yaml, teleop.yaml, gz_bridge.yaml,
-│       │                             bringup.rviz
-│       ├── worlds/workcell.sdf       suelo, mesa y tres objetos
-│       ├── kr4_bringup/              arm_commander.py, arm_logic.py, keyboard_teleop.py
-│       └── test/                     tests unitarios, de consistencia y del modelo
+│       ├── config/                   gz_bridge.yaml, bringup.rviz
+│       └── worlds/workcell.sdf       suelo, mesa y tres objetos
 ├── firmware/kr4_joystick/            ESP32 + micro-ROS
 ├── referencias_kuka/                 URDF y mallas de KUKA sin modificar, con ORIGEN.md
 ├── scripts/                          integration_test.py, prueba_escalon.py,

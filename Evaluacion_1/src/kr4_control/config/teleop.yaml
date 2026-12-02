@@ -1,5 +1,5 @@
 # Parámetros de teleoperación del KR 4 R600.
-# Los lee el nodo arm_commander (kr4_bringup/arm_commander.py).
+# Los lee el nodo arm_commander (kr4_control/arm_commander.py).
 #
 # Las velocidades son MUY inferiores a las del robot real (336 a 800 °/s según
 # el eje): es un brazo de 27 kg y, con teclado y joystick, no se busca rapidez

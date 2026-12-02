@@ -3,7 +3,7 @@
 <package format="3">
   <name>kr4_bringup</name>
   <version>0.1.0</version>
-  <description>Simulación en Gazebo, ros2_control, teleoperación y micro-ROS del brazo KUKA KR 4 R600.</description>
+  <description>Arranque de la simulación del brazo KUKA KR 4 R600: launch de Gazebo, bridge, mundo y micro-ROS.</description>
   <maintainer email="228733522+CesarOlivares@users.noreply.github.com">Cesar Olivares Lavalovich</maintainer>
   <license>Apache-2.0</license>
 
@@ -16,38 +16,24 @@
   <exec_depend>ros_gz_sim</exec_depend>
   <exec_depend>ros_gz_bridge</exec_depend>
 
-  <!-- ros2_control: hardware simulado y controladores -->
-  <exec_depend>gz_ros2_control</exec_depend>
-  <exec_depend>controller_manager</exec_depend>
-  <exec_depend>joint_state_broadcaster</exec_depend>
-  <exec_depend>position_controllers</exec_depend>
-  <!-- PID del brazo (control por esfuerzo) -->
-  <exec_depend>pid_controller</exec_depend>
+  <!-- Controladores y nodos de comando (paquete kr4_control) -->
+  <exec_depend>kr4_control</exec_depend>
   <!-- Comando "ros2 control ..." (list_controllers, etc.) usado en el README -->
   <exec_depend>ros2controlcli</exec_depend>
-
-  <!-- Nodos propios (arm_commander, keyboard_teleop) -->
-  <exec_depend>rclpy</exec_depend>
-  <exec_depend>sensor_msgs</exec_depend>
-  <exec_depend>std_msgs</exec_depend>
-  <!-- control_msgs/MultiDOFCommand: la referencia del pid_controller -->
-  <exec_depend>control_msgs</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>gz_ros2_control</exec_depend>
 
   <exec_depend>rviz2</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
 
-  <test_depend>ament_copyright</test_depend>
-  <test_depend>ament_flake8</test_depend>
-  <test_depend>ament_pep257</test_depend>
-  <test_depend>python3-pytest</test_depend>
-  <!-- test_config_consistency.py: procesa el URDF y lee los YAML -->
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>python3-yaml</test_depend>
-  <!-- test_robot_model.py: cinemática directa del URDF -->
-  <test_depend>python3-numpy</test_depend>
   <test_depend>ament_index_python</test_depend>
+  <test_depend>xacro</test_depend>
 
   <export>
-    <build_type>ament_python</build_type>
+    <build_type>ament_cmake</build_type>
   </export>
 </package>
