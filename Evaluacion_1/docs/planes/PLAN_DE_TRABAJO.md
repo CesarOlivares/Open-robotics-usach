@@ -109,7 +109,7 @@ world
 Evaluacion_1/
 ├── README.md                         ← guía rápida: instalar, compilar, ejecutar
 ├── DOCUMENTACION.md                  ← documento maestro detallado (fuente del tutorial)
-├── PLAN_DE_TRABAJO.md                ← este documento
+├── docs/planes/PLAN_DE_TRABAJO.md    ← este documento
 ├── src/
 │   ├── octavius_description/         ← ament_cmake: solo el modelo
 │   │   ├── urdf/

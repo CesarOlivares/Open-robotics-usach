@@ -58,10 +58,10 @@ Evaluacion_1/
 ├── firmware/kr4_joystick/  firmware de la ESP32
 ├── referencias_kuka/       URDF y mallas de KUKA, sin modificar, con su licencia
 ├── scripts/                prueba de integración, prueba en limpio, zip de entrega
-├── docs/                   tutorial (PDF y DOCX), figuras, pruebas con hardware
+├── docs/                   tutorial, guía de estudio, figuras, evidencia, pruebas con hardware
+│   └── planes/             plan por fases de cada etapa y su resultado
 ├── presentacion/           presentación Beamer (PDF y fuentes)
-├── DOCUMENTACION.md        documentación técnica y tutorial completo
-└── PLAN_KR4.md             plan por fases y resultado de cada una
+└── DOCUMENTACION.md        documentación técnica y tutorial completo
 ```
 
 Un comando de usuario viaja así: una tecla o el joystick llegan a `arm_commander` como `sensor_msgs/Joy`; el nodo calcula los 6 ángulos objetivo, respeta los límites y los publica como referencia en `/pid_controller/reference`; el `pid_controller` de `ros2_control` compara esa referencia con el ángulo medido de cada eje y calcula un torque, que Gazebo aplica a la articulación. El diagrama completo está en [DOCUMENTACION.md §4](DOCUMENTACION.md#4-entorno-y-arquitectura-del-sistema).

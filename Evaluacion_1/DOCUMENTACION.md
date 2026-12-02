@@ -653,9 +653,6 @@ Octavius quedó marcado con el tag de git `octavius-final` y se eliminó de la c
 Evaluacion_1/
 ├── README.md                         guía rápida: instalar, compilar, ejecutar
 ├── DOCUMENTACION.md                  este documento (editable)
-├── PLAN_KR4.md                       plan por fases del brazo y resultado de cada una
-├── PLAN_PID.md                       plan por fases del control PID y su resultado
-├── PLAN_DE_TRABAJO.md                plan del brazo anterior (Octavius), solo registro
 ├── src/
 │   ├── kr4_description/              ament_python: el modelo
 │   │   ├── urdf/                     robot, kr4_r600, pedestal, gripper, sensors,
@@ -679,6 +676,7 @@ Evaluacion_1/
 │                                     prueba_sostener_pid.py, probar_alcance.py,
 │                                     figuras_ciclo.py, clean_room_test.sh, make_release.sh
 ├── docs/                             img/, tutorial/ (PDF y DOCX), circuito_joystick.md,
-│                                     pruebas_hardware.md, evidencia/
+│                                     pruebas_hardware.md, evidencia/, planes/
+│                                     (PLAN_KR4, PLAN_PID y el de Octavius, solo registro)
 └── presentacion/                     presentación Beamer (PDF y fuentes)
 ```
