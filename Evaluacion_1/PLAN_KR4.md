@@ -210,7 +210,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
 ### Fase 8 (opcional, solo con el núcleo terminado)
 
 - Demostración de movimiento PTP sincronizado con override, como en el visor.
-- MoveIt usando `kuka_kr_moveit_config`.
+- MoveIt con configuración propia (no se usan paquetes de KUKA).
 - Puente hacia la interfaz visual del otro ramo, reutilizando `kr4_description`.
 
 ## Riesgos conocidos

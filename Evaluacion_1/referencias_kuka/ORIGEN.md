@@ -1,19 +1,19 @@
-# KUKA KR 4 R600: material de referencia
+# KUKA KR 4 R600: el URDF y la hoja de datos
 
-Copia **sin modificar** de los archivos oficiales de KUKA para el KR 4 R600. Es la base para armar el paquete `*_description` del brazo; las adaptaciones (nombres al estilo de clases, pedestal, controlador) se hacen después, sobre una copia aparte.
+De KUKA se usa **solo el URDF** del robot, para crear la descripción del robot (`robot_description`). Este proyecto no instala ni usa ningún paquete de KUKA para ROS 2 (ni `kuka_agilus_support`, ni `kuka_gazebo`, ni `kuka_kr_moveit_config`, ni los drivers): el pedestal, la pinza, los sensores, `ros2_control`, el mundo de Gazebo y los launch son propios.
 
-## De dónde sale cada cosa
+## Qué hay aquí
 
-| Carpeta | Origen | Licencia |
+Copia **sin modificar** de los archivos del URDF, tal como están en el repositorio de KUKA.
+
+| Archivo | Qué es | Origen |
 |---|---|---|
-| `kuka_agilus_support/` (xacro, límites, mallas, launch de prueba) | [kroshu/kuka_robot_descriptions](https://github.com/kroshu/kuka_robot_descriptions), rama `master` (Jazzy), commit `d2fa4377b77b7370cdcf6e52b430fc514a0eef19` (6 oct 2026), paquete versión 2.0.2 | Apache-2.0 (`LICENSE`) |
-| `kuka_gazebo/` | mismo repositorio y commit; `fake_hardware_config_6_axis.yaml` viene de `kuka_resources/config/` | Apache-2.0 |
-| `kuka_kr_moveit_config/` | mismo repositorio y commit (config, srdf y launch genéricos de los KR) | Apache-2.0 |
-| `datasheet/KR4_R600_datasheet_V6.1_2022.pdf` | hoja de datos KUKA 0000-356-043 / V6.1 / 27.05.2022, descargada de uploads.unchainedrobotics.de | © KUKA Deutschland GmbH |
+| `kuka_agilus_support/urdf/kr4_r600_macro.xacro` | Macro del URDF: 6 ejes, inercias y límites de posición, velocidad y esfuerzo | [kroshu/kuka_robot_descriptions](https://github.com/kroshu/kuka_robot_descriptions), rama `master` (Jazzy), commit `d2fa4377b77b7370cdcf6e52b430fc514a0eef19` (6 oct 2026) |
+| `kuka_agilus_support/meshes/kr4_r600/` | Mallas que el URDF referencia: visuales (`.dae`) y de colisión (`.stl`) | mismo repositorio y commit |
+| `datasheet/KR4_R600_datasheet_V6.1_2022.pdf` | Hoja de datos del KR 4 R600 | KUKA 0000-356-043, V6.1, 27 may 2022 |
+| `LICENSE` | Licencia del repositorio de KUKA (Apache-2.0) | mismo repositorio |
 
-El README del repositorio marca el `kr4_r600` como verificado en transformaciones, límites de posición, velocidad y esfuerzo, inercias y mallas de colisión, con soporte de Gazebo.
-
-También existen como paquetes binarios de Jazzy (`ros-jazzy-kuka-agilus-support`, `ros-jazzy-kuka-gazebo`, `ros-jazzy-kuka-kr-moveit-config`, `ros-jazzy-kuka-resources`, versión 2.0.2), no instalados en este equipo.
+El paquete `kr4_description` usa la macro y las mallas con una sola diferencia de lugar: las mallas viven en `src/kr4_description/meshes/`, y la macro se instancia con `package_name="kr4_description"`.
 
 ## Datos clave (hoja de datos, coinciden con el URDF)
 
@@ -26,11 +26,11 @@ También existen como paquetes binarios de Jazzy (`ros-jazzy-kuka-agilus-support
 | Huella | 179 × 179 mm |
 | Controlador | KR C5 micro: 300 × 134 × 392 mm (An × Al × Pr), 9,8 kg |
 
-| Eje | Rango | Vel. máx (URDF) |
+| Eje | Rango | Velocidad máxima (`limit` del URDF) |
 |---|---|---|
 | A1 | ± 170° | 336 °/s |
-| A2 | −195° / 40° | 336 °/s |
-| A3 | −115° / 150° | 487,5 °/s |
+| A2 | −195° / +40° | 336 °/s |
+| A3 | −115° / +150° | 487,5 °/s |
 | A4 | ± 185° | 600 °/s |
 | A5 | ± 120° | 529 °/s |
 | A6 | ± 350° | 800 °/s |
@@ -39,5 +39,5 @@ Altura del eje A2 sobre la base: 330 mm. Pose HOME de KUKA (0, −90, 90, 0, 0, 
 
 ## Lo que no está aquí
 
-- **Pedestal y controlador**: el repositorio no trae malla de pedestal ni del KR C5 micro. Hay que modelarlos (cajas o CAD propio) usando la huella de 179 × 179 mm y la junta `world-base_link`, que acepta `x y z roll pitch yaw`.
+- **Pedestal y controlador**: el URDF de KUKA no trae ninguno. Se modelan en `kr4_description/urdf/pedestal.xacro`.
 - **CAD STEP y manual de especificación**: están en el portal my.KUKA y piden cuenta. No se descargaron.

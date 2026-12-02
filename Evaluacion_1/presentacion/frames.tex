@@ -19,8 +19,8 @@
     \column{0.47\textwidth}
     El primer diseño de esta evaluación era un brazo propio. La pauta pedía \textbf{un modelo real, montado sobre su plataforma}, así que lo reemplaza el \textbf{KUKA KR~4~R600} \cite{kukads}.
     \begin{itemize}
-      \item KUKA publica el modelo oficial para ROS~2 Jazzy \cite{kukaros}, \textbf{sin} pedestal, herramienta ni sensores
-      \item Se usa tal cual, y se agrega lo que falta: pedestal, pinza, cámara e IMU
+      \item De KUKA se usa \textbf{solo el URDF} \cite{kukaros}, que no trae pedestal, herramienta ni sensores; ningún paquete de KUKA para ROS~2
+      \item El URDF se usa tal cual; lo demás es propio: pedestal, pinza, cámara, IMU y control
       \item Se mueve con \textbf{teclado} y con un \textbf{joystick} (ESP32, micro-ROS)
     \end{itemize}
     \column{0.5\textwidth}
@@ -422,7 +422,7 @@ SetEnvironmentVariable(
     \textbf{Lo que falta}
     \begin{itemize}
       \item Probar con la \textbf{ESP32 real}
-      \item Planificar trayectorias (MoveIt con \texttt{kuka\_kr\_moveit\_config})
+      \item Planificar trayectorias con MoveIt (configuración propia)
       \item Pick and place; reutilizar \texttt{kr4\_description} en la interfaz visual del otro ramo
     \end{itemize}
   \end{columns}

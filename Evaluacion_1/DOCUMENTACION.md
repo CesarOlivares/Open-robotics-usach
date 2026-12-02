@@ -47,7 +47,7 @@
 
 Este proyecto simula un brazo industrial real, el **KUKA KR 4 R600**, montado sobre un pedestal junto a su controlador KR C5 micro. El brazo se mueve en Gazebo Harmonic a través de `ros2_control`, tiene una cámara y una IMU en la pinza y se maneja con teclado y con un joystick conectado a una ESP32 por micro-ROS.
 
-El curso pedía simular un robot articulado con ROS 2, y la primera versión de esta evaluación usaba un brazo propio de 6 articulaciones, Octavius. Ese diseño no cumplía una condición posterior: el robot debe ser **un modelo real de la industria, sobre su plataforma**. KUKA publica el modelo oficial del KR 4 R600 para ROS 2 Jazzy, pero no incluye pedestal, controlador, herramienta ni sensores. Por lo tanto este proyecto toma el modelo de KUKA tal como está y agrega lo que falta: la plataforma, una pinza de dos dedos, los sensores y todo el control.
+El curso pedía simular un robot articulado con ROS 2, y la primera versión de esta evaluación usaba un brazo propio de 6 articulaciones, Octavius. Ese diseño no cumplía una condición posterior: el robot debe ser **un modelo real de la industria, sobre su plataforma**. KUKA publica el URDF del KR 4 R600, pero no incluye pedestal, controlador, herramienta ni sensores. Por lo tanto este proyecto toma **solo ese URDF**, tal como está, para crear la descripción del robot, y agrega por su cuenta lo que falta: la plataforma, una pinza de dos dedos, los sensores y todo el control. No se usa ningún paquete de KUKA para ROS 2.
 
 El resto del documento sigue el camino de los datos: primero el robot (§3), después cómo se conectan las piezas (§4), cada pieza en orden de construcción (§5), cómo instalarlo y usarlo (§6) y qué se midió (§7). Las decisiones difíciles, con sus alternativas, están en §8, y lo que no se pudo comprobar, en §10.
 
@@ -95,7 +95,7 @@ El KR 4 R600 pertenece a la familia KR AGILUS de KUKA: seis ejes, para montaje e
 | Protección | IP40 |
 | Controlador | KR C5 micro, 300 × 134 × 392 mm (ancho × alto × fondo) [15] |
 
-**Tabla 3.** Rango y velocidad de cada eje. Los rangos salen de la hoja de datos; las velocidades y los torques, del archivo de límites del modelo oficial.
+**Tabla 3.** Rango y velocidad de cada eje. Los rangos salen de la hoja de datos; las velocidades y los torques, de los atributos `limit` del URDF oficial.
 
 | Eje | Rango | Velocidad máxima | Torque máximo (`effort`) |
 |---|---|---|---|
@@ -106,9 +106,9 @@ El KR 4 R600 pertenece a la familia KR AGILUS de KUKA: seis ejes, para montaje e
 | A5 | ± 120° | 529 °/s | 12,3 N·m |
 | A6 | ± 350° | 800 °/s | 6,9 N·m |
 
-**De dónde sale el modelo.** El URDF, las mallas visuales y de colisión, las inercias y los límites vienen del repositorio oficial `kroshu/kuka_robot_descriptions` [16], rama `master` (Jazzy), commit `d2fa437`, licencia Apache-2.0. Su README marca el `kr4_r600` como verificado en transformaciones, límites de posición, velocidad y esfuerzo, inercias y mallas de colisión. Las copias sin modificar están en `referencias_kuka/` con su `ORIGEN.md`; el paquete `kr4_description` usa la macro oficial sin editarla.
+**De dónde sale el modelo.** De KUKA se usa **solo el URDF** del robot, para crear la descripción del robot: la macro con los 6 ejes, sus inercias y límites, y las mallas visuales y de colisión que ese URDF referencia. Viene del repositorio oficial `kroshu/kuka_robot_descriptions` [16], rama `master` (Jazzy), commit `d2fa437`, licencia Apache-2.0. **No se instala ni se usa ningún paquete de KUKA** (ni el soporte de la familia AGILUS, ni el de Gazebo, ni el de MoveIt, ni los drivers): todo lo demás es propio. Su README marca el `kr4_r600` como verificado en transformaciones, límites de posición, velocidad y esfuerzo, inercias y mallas de colisión. La copia sin modificar está en `referencias_kuka/` con su `ORIGEN.md`; el paquete `kr4_description` usa la macro oficial sin editarla.
 
-**Lo que no trae el repositorio de KUKA** (y se diseñó aquí): el pedestal y el controlador, una herramienta en la brida y los sensores. Los archivos CAD en formato STEP y el manual de especificación están en el portal my.KUKA, que exige cuenta; no se descargaron.
+**Lo que no trae el URDF de KUKA** (y se diseñó aquí): el pedestal y el controlador, una herramienta en la brida, los sensores, `ros2_control`, el mundo de Gazebo y los launch. Los archivos CAD en formato STEP y el manual de especificación están en el portal my.KUKA, que exige cuenta; no se descargaron.
 
 Antes de escribir código se revisó el modelo contra la hoja de datos. Con todos los ejes en 0 el brazo queda estirado y horizontal, y el alcance entre el eje A2 y el centro de la muñeca da 601 mm, igual que el dato del fabricante. La pose **HOME** de KUKA (A1 = 0°, A2 = −90°, A3 = +90°, A4 = A5 = A6 = 0°) deja el brazo vertical con la herramienta apuntando hacia adelante, y el TCP queda a 385 mm hacia adelante y 640 mm sobre la base del brazo. El proyecto arranca siempre en HOME.
 
@@ -280,7 +280,7 @@ El plugin de hardware `gz_ros2_control/GazeboSimSystem` lee y escribe las juntas
 | `arm_controller` | `position_controllers/JointGroupPositionController` | `joint_1` a `joint_6` | Recibe 6 ángulos en un `Float64MultiArray` y los copia a las interfaces de comando |
 | `gripper_controller` | `position_controllers/JointGroupPositionController` | los dos dedos | Igual, con 2 valores |
 
-**Por qué este controlador y no `joint_trajectory_controller`.** El JTC recibe una trayectoria completa (puntos con su instante de llegada), interpola entre ellos y verifica tolerancias: es el estándar cuando un planificador, como MoveIt, genera los movimientos. Aquí el operador mueve el brazo en tiempo real con teclado y joystick, y `arm_commander` ya genera incrementos pequeños y suaves, así que la interpolación no aportaría nada. El `JointGroupPositionController` se explica en una línea: lo que se publica es lo que se aplica. El JTC es la elección natural si más adelante se usa MoveIt (§10).
+**Por qué este controlador y no `joint_trajectory_controller`.** El JTC recibe una trayectoria completa (puntos con su instante de llegada), interpola entre ellos y verifica tolerancias: es el estándar cuando un planificador, como MoveIt, genera los movimientos. Aquí el operador mueve el brazo en tiempo real con teclado y joystick, y `arm_commander` ya genera incrementos pequeños y suaves, así que la interpolación no aportaría nada. El `JointGroupPositionController` se explica en una línea: lo que se publica es lo que se aplica. El JTC es la elección natural si más adelante se planifican trayectorias (§10).
 
 ### 5.7 Nodos propios: arm_commander y keyboard_teleop
 
@@ -544,11 +544,11 @@ Octavius quedó marcado con el tag de git `octavius-final` y se eliminó de la c
 - **Capturas de Gazebo y RViz.** No se pudieron capturar las ventanas en el PC de desarrollo; las figuras 2, 4 y 6 son renders del URDF.
 - **Dos bajadas bloqueadas.** El cubo verde (girado 29°) no cabe entre los dedos y la causa del bloqueo con el cilindro azul no se determinó.
 
-**Lo que el proyecto no hace.** No planifica trayectorias, no corre un movimiento PTP a las velocidades del robot real, no usa MoveIt y no agarra objetos: la pinza se cierra sobre un cubo sin fricción calibrada.
+**Lo que el proyecto no hace.** No planifica trayectorias, no corre un movimiento PTP a las velocidades del robot real, no planifica con MoveIt y no agarra objetos: la pinza se cierra sobre un cubo sin fricción calibrada.
 
 **Conclusión.** El brazo real de KUKA se integró sin modificar su modelo, y el control del curso funcionó con cambios acotados: casi todo el código de Octavius sirvió, salvo la pose HOME. Los problemas más caros no estaban en el código propio sino en detalles de Gazebo: las rutas de las mallas, el comando inicial y el límite de los dedos.
 
-**Trabajo futuro.** Cerrar las pruebas con la ESP32, usar `kuka_kr_moveit_config` con un `joint_trajectory_controller` para planificar movimientos, una demostración de pick and place con PTP sincronizado, y reutilizar `kr4_description` en la interfaz visual del otro ramo.
+**Trabajo futuro.** Cerrar las pruebas con la ESP32, planificar movimientos con MoveIt y un `joint_trajectory_controller`, con configuración propia, una demostración de pick and place con PTP sincronizado, y reutilizar `kr4_description` en la interfaz visual del otro ramo.
 
 ---
 
@@ -613,7 +613,7 @@ Evaluacion_1/
 │       ├── kr4_bringup/              arm_commander.py, arm_logic.py, keyboard_teleop.py
 │       └── test/                     tests unitarios, de consistencia y del modelo
 ├── firmware/kr4_joystick/            ESP32 + micro-ROS
-├── referencias_kuka/                 modelo oficial de KUKA sin modificar, con ORIGEN.md
+├── referencias_kuka/                 URDF y mallas de KUKA sin modificar, con ORIGEN.md
 ├── scripts/                          integration_test.py, clean_room_test.sh,
 │                                     make_release.sh
 ├── docs/                             img/, tutorial/ (PDF y DOCX), circuito_joystick.md,

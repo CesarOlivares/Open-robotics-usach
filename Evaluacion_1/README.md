@@ -2,7 +2,7 @@
 
 Simulación en **ROS 2 Jazzy y Gazebo Harmonic** del brazo industrial KUKA KR 4 R600, sobre su pedestal y junto a su controlador KR C5 micro. Se maneja con teclado y con un joystick conectado a una ESP32 por micro-ROS. Evaluación 1 de *Open Robotics* (USACH, 2° semestre 2026), de Cesar Olivares Lavalovich.
 
-KUKA publica el modelo oficial de este robot, pero sin pedestal, herramienta ni sensores, y la pauta pedía un robot real sobre su plataforma. Este proyecto usa el modelo de KUKA sin modificarlo y agrega la plataforma, una pinza de dos dedos, una cámara y una IMU, `ros2_control` y los nodos de manejo.
+La pauta pedía un robot real de la industria sobre su plataforma. KUKA publica el URDF de este robot, sin pedestal, herramienta ni sensores. Este proyecto usa **solo ese URDF**, sin modificarlo, para crear la descripción del robot, y agrega por su cuenta la plataforma, una pinza de dos dedos, una cámara y una IMU, `ros2_control`, el mundo de Gazebo y los nodos de manejo. No usa ningún paquete de KUKA para ROS 2.
 
 ![El KR 4 R600 sobre su pedestal](docs/img/modelo_home.png)
 
@@ -55,7 +55,7 @@ Evaluacion_1/
 ├── src/kr4_description/    el modelo: URDF/xacro, mallas de KUKA, RViz
 ├── src/kr4_bringup/        simulación, controladores, nodos y micro-ROS
 ├── firmware/kr4_joystick/  firmware de la ESP32
-├── referencias_kuka/       modelo oficial de KUKA, sin modificar, con su licencia
+├── referencias_kuka/       URDF y mallas de KUKA, sin modificar, con su licencia
 ├── scripts/                prueba de integración, prueba en limpio, zip de entrega
 ├── docs/                   tutorial (PDF y DOCX), figuras, pruebas con hardware
 ├── presentacion/           presentación Beamer (PDF y fuentes)
@@ -97,6 +97,6 @@ La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip 
 
 ## Créditos y licencia
 
-El modelo del robot (URDF, mallas, inercias y límites) es de KUKA, del repositorio [`kroshu/kuka_robot_descriptions`](https://github.com/kroshu/kuka_robot_descriptions) (commit `d2fa437`, licencia Apache-2.0), copiado sin cambios en `referencias_kuka/` con su `ORIGEN.md`. El código propio es Apache-2.0.
+De KUKA se usa solo el URDF del robot (macro, inercias, límites y mallas), del repositorio [`kroshu/kuka_robot_descriptions`](https://github.com/kroshu/kuka_robot_descriptions) (commit `d2fa437`, licencia Apache-2.0), copiado sin cambios en `referencias_kuka/` con su `ORIGEN.md`. No se usa ningún paquete de KUKA para ROS 2. El código propio es Apache-2.0.
 
 Cesar Olivares Lavalovich · Profesor: José Pascal · Universidad de Santiago de Chile.
