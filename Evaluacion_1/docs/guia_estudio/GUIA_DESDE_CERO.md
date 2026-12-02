@@ -9,7 +9,7 @@ Esta guía es para quien se perdió en la base y quiere entender el proyecto sin
 ## Índice
 
 1. [El mapa completo en 2 minutos](#1-el-mapa-completo-en-2-minutos)
-2. [ROS 2: nodos, tópicos y mensajes](#2-ros-2-nodos-tópicos-y-mensajes)
+2. [ROS 2: nodos, tópicos, mensajes y paquetes](#2-ros-2-nodos-tópicos-y-mensajes)
 3. [El robot description: cómo el computador "conoce" al robot](#3-el-robot-description-cómo-el-computador-conoce-al-robot)
 4. [RViz y joint_state_publisher: ver el robot sin simular nada](#4-rviz-y-joint_state_publisher-ver-el-robot-sin-simular-nada)
 5. [Gazebo: el robot con física](#5-gazebo-el-robot-con-física)
@@ -78,7 +78,72 @@ ros2 topic pub -r 20 /kr4/joystick sensor_msgs/msg/Joy "{axes: [0.5, 0.0]}"   # 
 
 El último comando es lo que usamos para probar el joystick sin la ESP32: nos hacemos pasar por ella.
 
-**Paquete.** Es una carpeta de código con un nombre y un `package.xml` que dice de qué depende. Nuestro proyecto tiene dos: `kr4_description` (el modelo) y `kr4_bringup` (simulación, control y nodos). `colcon build` los compila y `source install/setup.bash` le dice al terminal dónde encontrarlos.
+**Paquete.** La unidad en que se organiza todo el código de ROS. Está explicada con calma en la sección siguiente.
+
+### 2.1 Qué es un paquete
+
+**Analogía.** Un paquete es una **caja rotulada**. Por fuera tiene una etiqueta con su nombre y una lista de lo que necesita para funcionar ("necesito Gazebo y `xacro`"). Por dentro lleva sus cosas: código, archivos de configuración, modelos 3D. ROS no busca las cosas por la ruta de la carpeta donde están: **las busca por el nombre de la caja**. Por eso, en vez de escribir `/home/cesar/Open_robotics/Evaluacion_1/src/kr4_bringup/launch/...`, escribimos `ros2 launch kr4_bringup bringup_launch.py` y ROS sabe dónde ir a buscar.
+
+**Qué es, en archivos.** Una carpeta que tiene un archivo `package.xml`. Ese archivo es la etiqueta:
+
+```xml
+<package format="3">
+  <name>kr4_description</name>          <!-- el nombre de la caja -->
+  <version>0.1.0</version>
+  <description>Modelo URDF/XACRO del brazo ...</description>
+  <buildtool_depend>ament_cmake</buildtool_depend>   <!-- cómo se "arma" -->
+  <exec_depend>xacro</exec_depend>                    <!-- lo que necesita -->
+  <exec_depend>robot_state_publisher</exec_depend>
+</package>
+```
+
+Dice cómo se llama, cuál es su tipo de compilación y de qué otros paquetes depende. Con esa lista, el comando `rosdep install` instala solo lo que falta en un PC nuevo.
+
+**Los dos paquetes de nuestro proyecto.**
+
+| | `kr4_description` | `kr4_bringup` |
+|---|---|---|
+| Para qué | El **modelo** del robot | Hacerlo **funcionar**: simulación, control, nodos |
+| Tipo | `ament_cmake` | `ament_python` |
+| Qué lleva | `urdf/` (los xacro), `meshes/` (las mallas 3D), `launch/` y `rviz/` (para verlo) | `launch/`, `config/` (controladores, teleop, bridge), `worlds/`, y el código Python de los nodos |
+| Archivo de armado | `CMakeLists.txt`: solo dice qué carpetas copiar | `setup.py`: dice qué carpetas copiar y qué programas se pueden ejecutar |
+| Código propio | Ninguno: son puros archivos de descripción | `arm_commander`, `keyboard_teleop` |
+
+**"Tipo" ament_cmake o ament_python** es solo el sistema con que se arma la caja. `ament_cmake` sirve para C++ y para cajas de puros archivos, como la nuestra del modelo. `ament_python` sirve para código en Python. Para quien está estudiando no cambia nada: los dos se arman con el mismo comando.
+
+**Por qué dos y no uno.** Separamos el modelo de la simulación. Así el modelo se puede llevar a otro lado (por ejemplo, a la interfaz visual de otro ramo) sin cargar con Gazebo, los controladores ni los nodos.
+
+**Los paquetes de otros también existen.** Cuando el launch usa `ros_gz_sim`, `controller_manager` o `robot_state_publisher`, esos son **paquetes que ya vienen instalados** con ROS 2 (en `/opt/ros/jazzy`). Nosotros no los escribimos: los pedimos en el `package.xml` y los usamos por su nombre.
+
+**El workspace y el ciclo de trabajo.**
+
+```
+Evaluacion_1/              ← el workspace: la repisa donde están todas las cajas
+├── src/                   ← aquí viven los paquetes (las cajas)
+│   ├── kr4_description/
+│   └── kr4_bringup/
+├── build/ install/ log/   ← los crea colcon; no se editan ni se suben a git
+```
+
+1. **`colcon build`** recorre `src/`, "arma" cada paquete y deja el resultado en `install/`. Hay que repetirlo cada vez que cambias un archivo del paquete.
+2. **`source install/setup.bash`** le avisa a **esa terminal** dónde están las cajas recién armadas. Sin este paso, `ros2 launch kr4_bringup ...` dice que no encuentra el paquete. **Hay que hacerlo en cada terminal nueva**, porque cada una parte sin saber nada.
+3. Ahora ROS encuentra todo por el nombre.
+
+**Comprobarlo con tus ojos.**
+
+```bash
+ros2 pkg list | grep kr4              # debe mostrar kr4_description y kr4_bringup
+ros2 pkg prefix kr4_description       # dónde quedó instalado
+ros2 pkg executables kr4_bringup      # los programas que trae: arm_commander y keyboard_teleop
+```
+
+**Dónde se nota el nombre del paquete en el proyecto.** En tres lugares que ya viste, y los tres son la misma idea:
+
+- `ros2 launch kr4_bringup bringup_launch.py` → "del paquete `kr4_bringup`, lanza este archivo".
+- `$(find kr4_description)/urdf/pedestal.xacro` dentro de un xacro → "busca el paquete `kr4_description` y toma ese archivo".
+- `package://kr4_description/meshes/...` en el URDF → "una malla que está dentro del paquete `kr4_description`". Por eso Gazebo necesitaba saber dónde buscar paquetes (capítulo 5).
+
+---
 
 ---
 
@@ -429,8 +494,9 @@ Respuesta honesta: los controladores de ROS no; el lazo lo cierra el plugin de G
 | **Tópico** | Canal con nombre por donde se publican mensajes |
 | **Mensaje** | Dato con forma fija que viaja por un tópico (por ejemplo `Joy`, `Image`) |
 | **Publicar / suscribirse** | Dejar mensajes en un tópico / leerlos |
-| **Paquete** | Carpeta de código con su `package.xml` |
-| **Workspace** | Carpeta donde se compilan los paquetes con `colcon` |
+| **Paquete** | Carpeta con un `package.xml` (su etiqueta: nombre y dependencias). ROS la encuentra por el nombre, no por la ruta |
+| **Workspace** | Carpeta con `src/` donde viven los paquetes; `colcon build` los arma en `install/` |
+| **`source install/setup.bash`** | Le dice a esa terminal dónde están los paquetes armados; se repite en cada terminal nueva |
 | **URDF** | Formato XML que describe un robot |
 | **xacro** | URDF con variables, macros e inclusión de archivos |
 | **SDF** | Formato de Gazebo para describir mundos y modelos |
