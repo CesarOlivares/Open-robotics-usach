@@ -14,61 +14,164 @@
 \section{Introducción}
 %==============================================
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{¿Cómo se convierte una tecla en el movimiento de un brazo robótico?}
+  \framesubtitle{El brazo debía ser un robot real de la industria, sobre su plataforma}
   \begin{columns}[c, onlytextwidth]
-    \column{0.5\textwidth}
-    \textbf{Octavius}: brazo manipulador \textbf{simulado} y controlado desde ROS~2 \cite{ros2docs}.
+    \column{0.47\textwidth}
+    El primer diseño de esta evaluación era un brazo propio. La pauta pedía \textbf{un modelo real, montado sobre su plataforma}, así que lo reemplaza el \textbf{KUKA KR~4~R600} \cite{kukads}.
     \begin{itemize}
-      \item \textbf{6 grados de libertad}: base, hombro, codo, muñeca (inclinación y giro) y garra
-      \item \textbf{2 sensores} en el brazo: cámara e IMU
-      \item Mandos: \textbf{teclado} y \textbf{joystick con ESP32} (micro-ROS)
+      \item KUKA publica el modelo oficial para ROS~2 Jazzy \cite{kukaros}, \textbf{sin} pedestal, herramienta ni sensores
+      \item Se usa tal cual, y se agrega lo que falta: pedestal, pinza, cámara e IMU
+      \item Se mueve con \textbf{teclado} y con un \textbf{joystick} (ESP32, micro-ROS)
     \end{itemize}
-    \column{0.46\textwidth}
+    \column{0.5\textwidth}
     \begin{figure}
-      \includegraphics[width=\textwidth]{gazebo_sobre_cubo.png}
-      \caption{Octavius en Gazebo, con la garra abierta sobre un cubo.}
+      \includegraphics[width=\textwidth]{modelo_home.png}
+      \caption{El robot en la pose HOME de KUKA, con el KR~C5~micro junto a la columna.}
     \end{figure}
   \end{columns}
 \end{frame}
 
 %--------------------------------------
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{El enunciado se cumple con dos paquetes ROS~2 y un firmware}
+  \framesubtitle{La pauta se cumple en simulación; falta la prueba con la placa}
   \begin{table}
     \centering
-    \caption{Requisitos del enunciado y dónde se cumplen.}
+    \caption{Requisitos de la pauta y dónde se cumplen.}
     \scriptsize
     \begin{tabular}{@{} l l l @{}}
       \toprule
       \textbf{Requisito} & \textbf{Cómo se cumple} & \textbf{Estado} \\
       \midrule
-      Robot articulado en URDF/XACRO & XACRO modular, 6 GDL & \color{tAccent}\textbf{Cumplido} \\
-      RViz con RobotModel, TF y \texttt{joint\_state\_publisher} & \texttt{display.launch.py} & \color{tAccent}\textbf{Cumplido} \\
+      Robot articulado en URDF/XACRO & 6 ejes de KUKA + pedestal + pinza & \color{tAccent}\textbf{Cumplido} \\
+      RViz con RobotModel, TF y \texttt{joint\_state\_publisher} & \texttt{display\_launch.py}, sliders desde HOME & \color{tAccent}\textbf{Cumplido} \\
       Modelo en Gazebo con $\geq 2$ sensores & Cámara + IMU (plugins de Gazebo) & \color{tAccent}\textbf{Cumplido} \\
       \texttt{ros2\_control} con teclado & \texttt{gz\_ros2\_control} + \texttt{keyboard\_teleop} & \color{tAccent}\textbf{Cumplido} \\
-      Control de articulaciones con micro-ROS & ESP32 + joystick $\rightarrow$ base y hombro & \color{tPrim}\textbf{Falta prueba con placa} \\
-      Todo desde un \textit{launch file} & \texttt{bringup.launch.py} & \color{tAccent}\textbf{Cumplido} \\
+      Control con micro-ROS & ESP32 + joystick $\rightarrow$ A1 y A2 & \color{tPrim}\textbf{Falta prueba con placa} \\
+      Todo desde un \textit{launch file} & \texttt{bringup\_launch.py} & \color{tAccent}\textbf{Cumplido} \\
+      Entrega reproducible & zip + prueba en un PC limpio (Docker) & \color{tAccent}\textbf{Cumplido} \\
       \bottomrule
     \end{tabular}
   \end{table}
   \vfill
-  {\small Paquetes: \texttt{octavius\_description} (solo el modelo) y \texttt{octavius\_bringup} (simulación, control y nodos). El firmware de la ESP32 \textbf{compila sin advertencias}; falta probarlo con la placa física.}
+  {\small Dos paquetes: \texttt{kr4\_description} (el modelo) y \texttt{kr4\_bringup} (simulación, control y nodos), más el firmware de la ESP32.}
 \end{frame}
 
 
 %==============================================
-\section{Arquitectura y modelo}
+\section{El robot y su modelo}
 %==============================================
-\subsection{Flujo de datos}
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{Un comando recorre cinco etapas, de la tecla a la física}
+  \framesubtitle{Los datos del fabricante fijan los límites; el modelo los cumple}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.5\textwidth}
+    \begin{table}
+      \centering
+      \caption{Hoja de datos del KR~4~R600.}
+      \scriptsize
+      \begin{tabular}{@{} l r @{}}
+        \toprule
+        Alcance máximo & 601 mm \\
+        Carga nominal / máxima & 3 kg / 4,63 kg \\
+        Repetibilidad & $\pm$ 0,015 mm \\
+        Peso & $\approx$ 27 kg \\
+        Controlador & KR C5 micro \cite{krc5} \\
+        \midrule
+        A1 & $\pm$ 170° \\
+        A2 & $-195^{\circ}$ / $+40^{\circ}$ \\
+        A3 & $-115^{\circ}$ / $+150^{\circ}$ \\
+        A4 / A5 / A6 & $\pm$ 185° / $\pm$ 120° / $\pm$ 350° \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+    \column{0.47\textwidth}
+    \textbf{Comprobado contra la hoja:}
+    \begin{itemize}
+      \item Los 6 rangos del URDF coinciden
+      \item Alcance eje A2 $\rightarrow$ muñeca: \textbf{601 mm}
+      \item HOME (A2 $=-90^{\circ}$, A3 $=+90^{\circ}$): TCP en (385, 0, 640) mm
+    \end{itemize}
+    \vspace{2mm}
+    {\small Modelo: repositorio de KUKA, commit \texttt{d2fa437}, licencia Apache-2.0, copiado \textbf{sin modificar}.}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{Un archivo por cosa que se busca o se cambia por separado}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.52\textwidth}
+    \begin{table}
+      \centering
+      \caption{Archivos del modelo (\texttt{kr4\_description/urdf}).}
+      \scriptsize
+      \begin{tabular}{@{} l l @{}}
+        \toprule
+        \texttt{kr4\_r600.xacro} & brazo de KUKA, sin editar \\
+        \texttt{pedestal.xacro} & placa, columna y KR C5 micro \\
+        \texttt{gripper.xacro} & pinza de dos dedos \\
+        \texttt{sensors.xacro} & cámara e IMU \\
+        \texttt{ros2\_control.xacro} & interfaces para Gazebo \\
+        \texttt{robot.xacro} & une todo \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+    {\small El pedestal y el controlador \textbf{no vienen} con el modelo de KUKA: son cajas con medidas reales (columna de 160\,mm, base del brazo a 585\,mm del piso).}
+    \column{0.45\textwidth}
+    \begin{figure}
+      \includegraphics[width=\textwidth]{modelo_pedestal.png}
+      \caption{Pedestal y controlador, vistos desde atrás.}
+    \end{figure}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}[fragile]{\insertsectionhead}
+  \framesubtitle{Todo cuelga de una sola raíz: Gazebo ve un modelo atornillado al piso}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.55\textwidth}
+\begin{lstlisting}[language=XML2]
+<link name="world"/>
+<xacro:pedestal/>
+<joint name="world-pedestal_base" type="fixed">
+  <parent link="world"/>
+  <child link="pedestal_base"/>
+</joint>
+
+<xacro:kuka_kr4_r600_robot prefix=""
+    package_name="kr4_description"/>
+<joint name="pedestal_base-base_link" type="fixed">
+  <parent link="pedestal_base"/>
+  <child link="base_link"/>
+  <origin xyz="0 0 ${pedestal_height}"/>
+</joint>
+\end{lstlisting}
+    {\scriptsize Archivo: \texttt{kr4\_description/urdf/robot.xacro}}
+    \column{0.42\textwidth}
+    \centering
+    \begin{tikzpicture}[node distance=4mm]
+      \node[caja] (w) {world};
+      \node[caja, below=of w] (p) {pedestal\_base};
+      \node[clave, below=of p] (b) {base\_link};
+      \node[nodo, below=of b] (j) {joint\_1 \ldots\ joint\_6};
+      \node[caja, below=of j] (t) {tool0 $\rightarrow$ pinza, cámara, IMU};
+      \draw[flecha] (w) -- (p); \draw[flecha] (p) -- (b); \draw[flecha] (b) -- (j); \draw[flecha] (j) -- (t);
+    \end{tikzpicture}
+  \end{columns}
+\end{frame}
+
+
+%==============================================
+\section{Simulación y sensores}
+%==============================================
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{Un comando va de la tecla a la física pasando por un solo nodo}
   \centering
   \resizebox{\textwidth}{!}{%
   \begin{tikzpicture}[x=1cm, y=1cm]
     \tikzset{num/.style={circle, fill=tPrim, text=white, font=\tiny\bfseries, inner sep=1.2pt}}
     % Fila de comando
     \node[nodo, text width=22mm] (kb)  at (0, 0.55)  {keyboard\_teleop};
-    \node[nodo, text width=22mm] (esp) at (0,-0.55)  {ESP32 + joystick};
+    \node[nodo, text width=22mm] (esp) at (0,-0.55)  {ESP32 + joystick\\{\tiny vía micro-ROS}};
     \node[clave, text width=22mm] (ac) at (4.2, 0)   {arm\_commander};
     \node[nodo, text width=26mm] (ctrl) at (8.6, 0)  {arm\_controller\\gripper\_controller};
     \node[caja, text width=24mm] (gz)  at (13.2, 0)  {\textbf{Gazebo}\\{\tiny física, cámara e IMU}};
@@ -80,7 +183,7 @@
     % Flechas
     \draw[flecha] (kb.east) -- (ac.west);
     \draw[flecha] (esp.east) -- (ac.west);
-    \draw[flecha] (ac) -- node[rotulo, above] {5 ángulos, 50 Hz} (ctrl);
+    \draw[flecha] (ac) -- node[rotulo, above] {6 ángulos, 50 Hz} (ctrl);
     \draw[flecha] (ctrl) -- node[rotulo, above] {posición} (gz);
     \draw[flecha] (gz) -- node[rotulo, right] {sensores} (br);
     \draw[flecha] (gz) -- node[rotulo, right] {ángulo medido} (jsb);
@@ -95,144 +198,54 @@
     \node[num] at (jsb.north west) {5};
   \end{tikzpicture}}
   \vfill
-  {\scriptsize \textbf{1} Entrada (\texttt{Joy}) \quad \textbf{2} Integración y límites \quad \textbf{3} Controladores \quad \textbf{4} Simulación \quad \textbf{5} Medición y visualización}\\[1mm]
-  {\scriptsize\color{tSec} Orden de arranque de los controladores: Anexo~A.}
+  {\scriptsize \textbf{1} Entrada (\texttt{Joy}) \quad \textbf{2} Integración y límites \quad \textbf{3} Controladores \quad \textbf{4} Simulación \quad \textbf{5} Medición y visualización}
 \end{frame}
 
-
-%--------------------------------------
-\subsection{Modelo URDF/XACRO}
-\begin{frame}{\insertsectionhead}
-  \framesubtitle{El brazo es una cadena de links unidos por articulaciones}
-  \centering
-  \begin{tikzpicture}[x=1cm, y=1cm]
-    \tikzset{link/.style={caja, text width=19mm, font=\tiny\ttfamily, minimum height=6mm},
-             junta/.style={circle, draw=tPrim, fill=tPrim!12, font=\tiny\bfseries, inner sep=1.5pt}}
-    % Fila 1 (izquierda a derecha)
-    \node[link] (l0) at (0,0)    {base\_link};
-    \node[junta] (j1) at (1.75,0) {1};
-    \node[link] (l1) at (3.5,0)  {turret\_link};
-    \node[junta] (j2) at (5.25,0) {2};
-    \node[link] (l2) at (7.0,0)  {upper\_arm\_link};
-    \node[junta] (j3) at (8.75,0) {3};
-    \node[link] (l3) at (10.5,0) {forearm\_link};
-    % Bajada
-    \node[junta] (j4) at (10.5,-1.15) {4};
-    % Fila 2 (derecha a izquierda)
-    \node[link] (l4) at (10.5,-2.3) {wrist\_link};
-    \node[junta] (j5) at (8.75,-2.3) {5};
-    \node[link] (l5) at (7.0,-2.3)  {gripper\_base\_link};
-    \node[junta] (j6) at (5.25,-2.3) {6};
-    \node[link] (l6) at (3.5,-2.3)  {2 dedos};
-    \foreach \a/\b in {l0/j1, j1/l1, l1/j2, j2/l2, l2/j3, j3/l3, l3/j4, j4/l4, l4/j5, j5/l5, l5/j6, j6/l6}
-      \draw[line width=0.6pt] (\a) -- (\b);
-    % Rótulos de cada articulación
-    \node[rotulo, below=1mm of j1] {base\\Z, $\pm180^\circ$};
-    \node[rotulo, below=1mm of j2] {hombro\\Y, $\pm90^\circ$};
-    \node[rotulo, below=1mm of j3] {codo\\Y, $\pm135^\circ$};
-    \node[rotulo, right=1mm of j4] {muñeca pitch, Y, $\pm90^\circ$};
-    \node[rotulo, below=1mm of j5] {muñeca roll\\Z, $\pm180^\circ$};
-    \node[rotulo, below=1mm of j6] {garra\\0 a 25 mm};
-  \end{tikzpicture}
-  \vfill
-  \begin{columns}[c, onlytextwidth]
-    \column{0.64\textwidth}
-    \begin{itemize}
-      \item \textbf{Link}: cuerpo rígido con forma, masa e inercia; \textbf{joint}: eje y límites
-      \item Medidas y límites en \textbf{un solo archivo}: \texttt{octavius\_params.xacro}
-    \end{itemize}
-    \column{0.33\textwidth}
-    \centering
-    {\LARGE\bfseries\color{tPrim} 2,435 kg}\\
-    {\scriptsize masa total; alcance vertical 0,62 m}
-  \end{columns}
-  \fuente{modelo URDF de Octavius \cite{urdfxacro}; tabla Denavit--Hartenberg en el Anexo~B.}
-\end{frame}
 
 %--------------------------------------
 \begin{frame}[fragile]{\insertsectionhead}
-  \framesubtitle{Detalle: una macro XACRO genera cada articulación}
+  \framesubtitle{Gazebo no entiende \texttt{package://}: el launch le dice dónde buscar}
+  El URDF pide las mallas como \texttt{package://kr4\_description/meshes/...}. Gazebo las busca como carpetas dentro de \texttt{GZ\_SIM\_RESOURCE\_PATH}:
+\begin{lstlisting}[language=Python]
+resource_path = os.path.dirname(description_share)
+
+SetEnvironmentVariable(
+    'GZ_SIM_RESOURCE_PATH',
+    [resource_path, os.pathsep,
+     os.environ.get('GZ_SIM_RESOURCE_PATH', '')]),
+\end{lstlisting}
+  {\scriptsize Archivo: \texttt{kr4\_bringup/launch/gazebo\_launch.py}}
+  \vspace{2mm}
+  \begin{itemize}
+    \item Era el \textbf{mayor riesgo} del cambio de robot: se probó antes de seguir
+    \item Resultado: las 7 mallas de KUKA cargaron sin errores
+    \item Se descartó un \textit{environment hook} de colcon: obliga a un paso extra al ejecutar
+  \end{itemize}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{La cámara ve lo que van a tomar los dedos}
   \begin{columns}[c, onlytextwidth]
     \column{0.52\textwidth}
-    La macro \texttt{arm\_revolute} se escribe \textbf{una vez}; cada articulación solo entrega lo que la distingue:
-\begin{lstlisting}[language=XML2]
-<xacro:arm_revolute name="shoulder_joint"
-    parent="turret_link" child="upper_arm_link"
-    axis="0 1 0"
-    lower="${shoulder_lower}" upper="${shoulder_upper}">
-  <origin xyz="0 0 ${turret_height}" rpy="0 0 0"/>
-</xacro:arm_revolute>
-\end{lstlisting}
-    {\scriptsize Archivo: \texttt{octavius\_description/urdf/arm.xacro}}
+    \begin{figure}
+      \includegraphics[width=0.88\textwidth]{camara_sobre_rojo.png}
+      \caption{\texttt{/kr4/camera/image}: dedos arriba y cubo rojo entre ellos.}
+    \end{figure}
     \column{0.44\textwidth}
-    \centering
-    \begin{tikzpicture}[node distance=5mm]
-      \node[clave, text width=40mm] (m) {macro arm\_revolute};
-      \node[caja, below=of m, text width=40mm] (p) {\texttt{octavius\_params.xacro}\\{\tiny límites, velocidad, torque}};
-      \node[caja, below=of p, text width=40mm] (j) {\texttt{\textless joint type=\textquotedbl revolute\textquotedbl\textgreater}\\{\tiny URDF completo}};
-      \draw[flecha] (m) -- (p);
-      \draw[flecha] (p) -- node[rotulo, right] {xacro} (j);
-    \end{tikzpicture}
-    \vfill
-    {\small Cambiar un límite es editar \textbf{un número} en un archivo.}
+    \begin{table}
+      \centering
+      \caption{Sensores y frecuencia medida.}
+      \scriptsize
+      \begin{tabular}{@{} l l r @{}}
+        \toprule
+        Cámara RGB & 640$\times$480, 15 Hz & 14,7 Hz \\
+        IMU & orientación, $\omega$, $a$ & 97,8 Hz \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+    {\small La IMU va en la base de la pinza: las mallas de KUKA son una pieza por eje y no hay dónde apoyarla en la muñeca. Gira con A6 y mide el movimiento de la herramienta.}
   \end{columns}
-\end{frame}
-
-
-
-%==============================================
-\section{Simulación y sensores}
-%==============================================
-\begin{frame}{\insertsectionhead}
-  \framesubtitle{Cada sensor viaja de Gazebo a ROS~2 a través de un puente}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.58\textwidth}
-    \centering
-    \begin{tikzpicture}[node distance=4mm]
-      \node[caja, text width=36mm] (u) {\texttt{\textless sensor\textgreater} en el URDF\\{\tiny ubicación en el brazo}};
-      \node[caja, below=of u, text width=36mm] (s) {Sistema de Gazebo\\{\tiny genera la medición}};
-      \node[topico, below=of s, text width=36mm] (gt) {tópico de Gazebo\\(gz-transport)};
-      \node[clave, below=of gt, text width=36mm] (b) {ros\_gz\_bridge};
-      \node[topico, below=of b, text width=36mm] (rt) {tópico de ROS~2 (DDS)};
-      \foreach \a/\b in {u/s, s/gt, gt/b, b/rt} \draw[flecha] (\a) -- (\b);
-      \node[rotulo, anchor=west, text width=30mm, align=left] at ($(s.east)+(3mm,0)$) {\textbf{Cámara}: 640$\times$480, 15 Hz\\\textbf{IMU}: 100 Hz};
-      \node[rotulo, anchor=west, text width=30mm, align=left] at ($(rt.east)+(3mm,0)$) {/octavius/camera/image\\/octavius/imu};
-    \end{tikzpicture}
-    \column{0.39\textwidth}
-    \begin{figure}
-      \includegraphics[width=\textwidth]{camara_garra.png}
-      \caption{Lo que ve la cámara de la garra: el cubo entre los dos dedos.}
-    \end{figure}
-  \end{columns}
-  \fuente{\cite{gzsensors}, \cite{gzros2}; imagen capturada en la simulación.}
-\end{frame}
-
-%--------------------------------------
-\begin{frame}[fragile]{\insertsectionhead}
-  \framesubtitle{Detalle: el puente se configura por tópico, y la IMU mide lo esperado}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.45\textwidth}
-    Una entrada del YAML une \textbf{un} tópico de Gazebo con \textbf{uno} de ROS~2:
-\begin{lstlisting}
-- ros_topic_name: "/octavius/imu"
-  gz_topic_name: "/octavius/imu"
-  ros_type_name: "sensor_msgs/msg/Imu"
-  gz_type_name: "gz.msgs.IMU"
-  direction: GZ_TO_ROS
-\end{lstlisting}
-    {\tiny Archivo: \texttt{config/gz\_bridge.yaml}}
-    \vspace{0.6em}
-
-    \centering
-    {\LARGE\bfseries\color{tPrim} 0,498 rad/s}\\
-    {\scriptsize medido por la IMU; esperado 0,5 (error 0,3\,\%)}
-    \column{0.52\textwidth}
-    \begin{figure}
-      \includegraphics[width=\textwidth]{grafico_imu.png}
-      \caption{Velocidad angular de la IMU mientras el joystick gira la base al máximo.}
-    \end{figure}
-  \end{columns}
-  \fuente{mediciones propias en simulación \cite{octaviusdoc}.}
 \end{frame}
 
 
@@ -240,116 +253,83 @@
 \section{Control}
 %==============================================
 \subsection{ros2\_control}
-\begin{frame}{\insertsectionhead}
-  \framesubtitle{El controlador escribe una posición y lee la posición medida}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.55\textwidth}
-    \centering
-    \begin{tikzpicture}[node distance=7mm]
-      \node[clave, text width=30mm] (cm) {controller\_manager\\{\tiny\mdseries ciclo a 100 Hz}};
-      \node[caja, below=13mm of cm, text width=30mm, minimum height=10mm] (hw) {\textbf{GazeboSimSystem}\\{\tiny junta simulada}};
-      \draw[flecha] ([xshift=-7mm]cm.south) -- node[rotulo, left] {\textbf{comando}\\posición\\objetivo} ([xshift=-7mm]hw.north);
-      \draw[flecha] ([xshift=7mm]hw.north) -- node[rotulo, right] {\textbf{estado}\\posición y\\velocidad} ([xshift=7mm]cm.south);
-      \node[rotulo, below=1mm of hw] {el estado funciona como un \textbf{encoder ideal}};
-    \end{tikzpicture}
-    \column{0.42\textwidth}
-    El lazo de posición lo cierra el \textbf{hardware}, no un PID propio:
-    \begin{equation}
-      \dot q = -K_p\, f\,(q - q_{ref})
-    \end{equation}
-    \centering
-    {\Huge\bfseries\color{tPrim} $\tau = 0{,}1$ s}\\
-    {\scriptsize con $K_p = 0{,}1$ y $f = 100$ Hz}
-  \end{columns}
-  \fuente{\cite{ros2control}, \cite{gzros2control}.}
-\end{frame}
-
-%--------------------------------------
 \begin{frame}[fragile]{\insertsectionhead}
-  \framesubtitle{Detalle: cada articulación declara sus interfaces en el URDF}
+  \framesubtitle{La posición inicial va en el comando y en el estado}
   \begin{columns}[c, onlytextwidth]
     \column{0.5\textwidth}
 \begin{lstlisting}[language=XML2]
-<xacro:macro name="position_joint" params="name">
-  <joint name="${name}">
-    <command_interface name="position"/>
-    <state_interface name="position">
-      <param name="initial_value">0.0</param>
-    </state_interface>
-    <state_interface name="velocity"/>
-  </joint>
-</xacro:macro>
+<joint name="joint_2">
+  <command_interface name="position">
+    <param name="initial_value">
+      -1.5707963</param>
+  </command_interface>
+  <state_interface name="position">
+    <param name="initial_value">
+      -1.5707963</param>
+  </state_interface>
+  <state_interface name="velocity"/>
+</joint>
 \end{lstlisting}
-    {\scriptsize Archivo: \texttt{octavius\_description/urdf/ros2\_control.xacro}}
-    \column{0.46\textwidth}
-    \begin{itemize}
-      \item \texttt{command\_interface}: lo que se \textbf{ordena}
-      \item \texttt{state\_interface}: lo que se \textbf{mide}
-      \item \texttt{JointGroupPositionController} copia el comando tal cual: \textbf{lo que se publica es lo que se aplica}
-    \end{itemize}
-    \vfill
-    {\small Con un robot real solo cambia el \textit{hardware}; controladores y nodos quedan iguales.}
+    {\scriptsize \texttt{ros2\_control.xacro}: HOME de KUKA, A2 $=-90^{\circ}$}
+    \column{0.47\textwidth}
+    \begin{table}
+      \centering
+      \caption{Controladores \cite{ros2control}.}
+      \scriptsize
+      \begin{tabular}{@{} l l @{}}
+        \toprule
+        \texttt{arm\_controller} & A1 a A6 \\
+        \texttt{gripper\_controller} & 2 dedos \\
+        \texttt{joint\_state\_broadcaster} & \texttt{/joint\_states} \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+    {\small Controlador de posición simple (\textit{lo que se publica es lo que se aplica}). Un \textit{joint trajectory controller} solo aporta si un planificador entrega trayectorias.}
   \end{columns}
 \end{frame}
 
 %--------------------------------------
 \subsection{arm\_commander}
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{Un solo nodo une el teclado y el joystick en un mismo comando}
-  \centering
-  \begin{tikzpicture}[x=1cm, y=1cm]
-    \node[nodo, text width=19mm] (js) at (0, 0.75)  {Joystick\\{\tiny\mdseries modo velocidad}};
-    \node[nodo, text width=19mm] (kb) at (0,-0.75)  {Teclado\\{\tiny\mdseries modo paso}};
-    \node[caja, text width=31mm] (iv) at (3.7, 0.75) {$q \leftarrow q + v\,\omega_{max}\,\Delta t$\\{\tiny base y hombro}};
-    \node[caja, text width=31mm] (st) at (3.7,-0.75) {$q \leftarrow q \pm 0{,}05$ rad\\{\tiny codo y muñeca}};
-    \node[clave, text width=23mm] (sat) at (7.55, 0) {saturar en\\límites blandos};
-    \node[topico, text width=26mm] (out) at (11.0, 0) {/arm\_controller/commands};
-    \draw[flecha] (js) -- (iv);
-    \draw[flecha] (kb) -- (st);
-    \draw[flecha] (iv.east) -- (sat.north west);
-    \draw[flecha] (st.east) -- (sat.south west);
-    \draw[flecha] (sat) -- node[rotulo, above] {50 Hz} (out);
-    \node[grupo, fit=(iv)(st)(sat)] (g) {};
-    \node[rotulo, anchor=south] at (g.north) {\texttt{arm\_commander}};
-  \end{tikzpicture}
-  \vfill
-  \begin{columns}[t, onlytextwidth]
-    \column{0.32\textwidth}
-    {\small\textbf{Un solo nodo}: el controlador necesita \textbf{los 5 ángulos juntos}; dos fuentes por separado se pisarían.}
-    \column{0.32\textwidth}
-    {\small\textbf{Límites blandos}: se detiene 0,02 rad antes de cada tope físico.}
-    \column{0.32\textwidth}
-    {\small\textbf{Seguridad}: sin datos del joystick por 0,5 s, base y hombro se detienen.}
+  \framesubtitle{Un solo nodo reúne teclado y joystick: el controlador pide los 6 ángulos}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.5\textwidth}
+    \begin{table}
+      \centering
+      \caption{Quién mueve cada eje.}
+      \scriptsize
+      \begin{tabular}{@{} l l l @{}}
+        \toprule
+        \textbf{Entrada} & \textbf{Eje} & \textbf{Modo} \\
+        \midrule
+        Joystick X / Y & A1 / A2 & velocidad \\
+        \texttt{w}/\texttt{s} & A3 & paso \\
+        \texttt{r}/\texttt{f} & A4 & paso \\
+        \texttt{t}/\texttt{g} & A5 & paso \\
+        \texttt{e}/\texttt{q} & A6 & paso \\
+        \texttt{a} & pinza & alterna \\
+        \texttt{h} & los 6 ejes & HOME \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+    \column{0.47\textwidth}
+    Cada $\Delta t = 0{,}02$\,s, para el joystick:
+    \[ q \leftarrow \operatorname{clamp}\bigl(q + v\,\omega_{max}\,\Delta t,\; q_{min},\; q_{max}\bigr) \]
+    \begin{itemize}
+      \item $v \in [-1,1]$, $\omega_{max} = 0{,}5$\,rad/s (28,6\,°/s)
+      \item Límites del URDF, achicados 0,02\,rad por lado
+      \item Sin datos por 0,2\,s, A1 y A2 se detienen
+    \end{itemize}
   \end{columns}
 \end{frame}
 
 %--------------------------------------
-\begin{frame}[fragile]{\insertsectionhead}
-  \framesubtitle{Detalle: integrar y saturar son dos líneas de código}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.52\textwidth}
-\begin{lstlisting}[language=Python]
-def clamp(value, limits):
-    lower, upper = limits
-    return max(lower, min(upper, value))
-
-def integrate_velocity(target, axis,
-                       max_velocity, dt, limits):
-    return clamp(
-        target + axis * max_velocity * dt,
-        limits)
-\end{lstlisting}
-    {\tiny Extracto de \texttt{arm\_logic.py}, sin anotaciones de tipo ni docstrings. Se prueba sin ROS.}
-    \vspace{0.5em}
-
-    {\small Joystick a tope ($v = 1$), $\omega_{max} = 0{,}5$ rad/s, $\Delta t = 0{,}02$ s $\Rightarrow$ \textbf{0,01 rad por ciclo}.}
-    \column{0.45\textwidth}
-    \begin{figure}
-      \includegraphics[width=\textwidth]{grafico_base_joystick.png}
-      \caption{Ángulo objetivo y medido de la base con el joystick a tope: la medición sigue la rampa con un retraso de 0,05 rad.}
-    \end{figure}
-  \end{columns}
-  \fuente{mediciones propias en simulación \cite{octaviusdoc}.}
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{El brazo sigue al comando con un atraso máximo de 6,4°}
+  \centering
+  \includegraphics[height=0.66\textheight]{grafico_respuesta_articular.png}
+  \vfill
+  {\scriptsize Comando de \texttt{arm\_commander} y posición medida en Gazebo: A1 con el joystick (2 s), A3, A6 y A5 con el teclado, y vuelta a HOME con \texttt{h}.}
 \end{frame}
 
 
@@ -357,60 +337,25 @@ def integrate_velocity(target, axis,
 \section{micro-ROS}
 %==============================================
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{La ESP32 publica el joystick como un nodo más de ROS~2}
+  \framesubtitle{La ESP32 solo lee y normaliza; las decisiones se toman en ROS}
   \centering
+  \resizebox{0.96\textwidth}{!}{%
   \begin{tikzpicture}[x=1cm, y=1cm]
-    \node[caja, text width=18mm] (adc) at (0,0)   {ADC 12 bits\\{\tiny 0 a 4095}};
-    \node[caja, text width=18mm] (cal) at (2.7,0) {centro medido\\{\tiny al encender}};
-    \node[caja, text width=18mm] (nor) at (5.4,0) {normalizar\\{\tiny a $[-1, 1]$}};
-    \node[nodo, text width=22mm] (joy) at (8.3,0) {sensor\_msgs/Joy\\{\tiny\mdseries 20 Hz}};
-    \node[grupo, fit=(adc)(cal)(nor)(joy)] (esp) {};
-    \node[rotulo, anchor=south] at (esp.north) {ESP32 --- firmware \texttt{micro\_ros\_arduino}};
-    \node[clave, text width=24mm] (ag) at (5.4,-2.2) {micro\_ros\_agent\\{\tiny\mdseries en el PC}};
-    \node[nodo, text width=22mm] (ac) at (11.0,-2.2) {arm\_commander};
-    \foreach \a/\b in {adc/cal, cal/nor, nor/joy} \draw[flecha] (\a) -- (\b);
-    \draw[flecha] (joy.south) -- (8.3,-1.2) -- node[rotulo, above, pos=0.5] {USB serial (XRCE-DDS)} (5.4,-1.2) -- (ag.north);
-    \draw[flecha] (ag) -- node[rotulo, above] {DDS} node[rotulo, below] {\texttt{/octavius/joystick}} (ac);
-  \end{tikzpicture}
-  \vfill
-  \begin{columns}[t, onlytextwidth]
-    \column{0.48\textwidth}
-    {\small\textbf{Por qué un agente}: la ESP32 no puede ejecutar DDS; usa XRCE-DDS, más liviano, y el agente lo traduce.}
-    \column{0.48\textwidth}
-    {\small\textbf{Por qué serial}: no depende de la red Wi-Fi ni de credenciales; basta el cable USB.}
-  \end{columns}
-  \fuente{\cite{microros}, \cite{microrosarduino}.}
-\end{frame}
-
-%--------------------------------------
-\begin{frame}[fragile]{\insertsectionhead}
-  \framesubtitle{Detalle: cada lado del joystick se escala respecto de su centro real}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.5\textwidth}
-\begin{lstlisting}[language=C]
-float normalize_axis(int raw, int center) {
-  float v;
-  if (raw >= center) {
-    v = (float)(raw - center) / (float)(ADC_MAX - center);
-  } else {
-    v = (float)(raw - center) / (float)center;
-  }
-  if (v > 1.0f) v = 1.0f;
-  if (v < -1.0f) v = -1.0f;
-  return v;
-}
-\end{lstlisting}
-    {\scriptsize Archivo: \texttt{firmware/octavius\_joystick/octavius\_joystick.ino}}
-    \column{0.46\textwidth}
-    \begin{equation}
-      v = \begin{cases} \dfrac{raw - c}{4095 - c} & raw \geq c \\[1.2ex] \dfrac{raw - c}{c} & raw < c \end{cases}
-    \end{equation}
-    \begin{itemize}
-      \item El centro $c$ real \textbf{casi nunca es 2048}
-      \item Escalar cada lado por separado da \textbf{0 en reposo} y $\pm1$ en los topes
-      \item La zona muerta se aplica en ROS: se ajusta \textbf{sin reprogramar}
-    \end{itemize}
-  \end{columns}
+    \node[nodo, text width=26mm] (esp) at (0, 0) {ESP32 + joystick\\{\tiny ADC 12 bits, 20 Hz}};
+    \node[nodo, text width=26mm] (ag)  at (5.3, 0) {micro\_ros\_agent\\{\tiny XRCE-DDS $\leftrightarrow$ DDS}};
+    \node[topico] (t)  at (9.6, 0) {/kr4/joystick};
+    \node[clave, text width=26mm] (ac) at (13.6, 0) {arm\_commander\\{\tiny zona muerta, límites}};
+    \draw[flecha] (esp) -- node[rotulo, above] {USB serial} (ag);
+    \draw[flecha] (ag) -- (t);
+    \draw[flecha] (t) -- node[rotulo, above] {Joy} (ac);
+  \end{tikzpicture}}
+  \vspace{4mm}
+  \begin{itemize}
+    \item El firmware mide el centro de cada eje al encender y escala cada lado respecto a él: el reposo da 0
+    \item Publica \texttt{axes = [x, y]} y \texttt{buttons = [botón]} \cite{microros}
+    \item \textbf{Probado sin la placa}: publicando el mismo mensaje a mano, A1 y A2 se mueven en ambos sentidos y se detienen al soltar
+    \item \textbf{Pendiente}: las 15 pruebas con la ESP32 real y recompilar el firmware
+  \end{itemize}
 \end{frame}
 
 
@@ -419,73 +364,66 @@ float normalize_axis(int raw, int center) {
 %==============================================
 \subsection{Resultados}
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{Lo medido en la simulación coincide con lo esperado}
+  \framesubtitle{Lo que se midió y con qué resultado}
   \begin{table}
     \centering
-    \caption{Mediciones en simulación frente al valor esperado.}
+    \caption{Verificación del proyecto (1 de diciembre de 2026).}
     \scriptsize
-    \begin{tabular}{@{} l c c c @{}}
+    \begin{tabular}{@{} l l l @{}}
       \toprule
-      \textbf{Magnitud} & \textbf{Esperado} & \textbf{Medido} & \textbf{Error} \\
+      \textbf{Prueba} & \textbf{Qué comprueba} & \textbf{Resultado} \\
       \midrule
-      Base tras 2,111 s de joystick a tope & 1,0555 rad & 1,0599 rad & 0,4\,\% \\
-      Codo tras 8 pulsaciones de \texttt{w} & 0,400 rad & 0,400 rad & $<$ 0,1\,\% \\
-      Velocidad angular de la IMU & 0,500 rad/s & 0,498 rad/s & 0,3\,\% \\
-      Retraso de la base en rampa & 0,05 rad & $\approx$ 0,05 rad & --- \\
+      \texttt{colcon test} & lógica, URDF contra YAML, modelo contra la hoja de datos, estilo & 46 de 46 \\
+      HOME durante 60 s & desvío de los 6 ejes en 5.646 mensajes & 0,0° \\
+      Sensores & cámara e IMU en Gazebo & 14,7 Hz y 97,8 Hz \\
+      Prueba de integración & teclado, joystick, zona muerta, saturación, HOME & 6 de 6 pasos \\
+      PC limpio (Docker) & instalar, compilar, probar y simular desde el zip & Completa \\
+      Alcance de la mesa & cinemática inversa a los 3 objetos & Alcanzables \\
       \bottomrule
     \end{tabular}
   \end{table}
   \vfill
-  \begin{columns}[t, onlytextwidth]
-    \column{0.48\textwidth}
-    \centering{\Huge\bfseries\color{tPrim} 31}\\{\scriptsize pruebas automáticas aprobadas (\texttt{colcon test})}
-    \column{0.48\textwidth}
-    \centering{\Huge\bfseries\color{tPrim} 3 comandos}\\{\scriptsize desde un PC limpio: \texttt{rosdep}, \texttt{colcon} y \texttt{ros2 launch}}
-  \end{columns}
-  \fuente{mediciones propias \cite{octaviusdoc}.}
+  {\small En Gazebo, el brazo llegó al cubo rojo con 0,0° de error y sin moverlo. Las bajadas al cubo verde y al cilindro azul quedaron bloqueadas por contacto.}
 \end{frame}
 
 %--------------------------------------
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{Medir, y no solo ver que algo publica, reveló dos problemas}
-  \centering
-  \begin{tikzpicture}[node distance=3mm and 6mm]
-    \tikzset{col/.style={caja, text width=36mm, minimum height=13mm}}
-    \node[rotulo, font=\scriptsize\bfseries] (h1) {Síntoma};
-    \node[rotulo, font=\scriptsize\bfseries, right=30mm of h1] (h2) {Diagnóstico};
-    \node[rotulo, font=\scriptsize\bfseries, right=30mm of h2] (h3) {Decisión};
-    \node[col, below=2mm of h1] (a1) {La IMU medía\\\textbf{$\omega = 0$} exacto};
-    \node[col, below=2mm of h2] (a2) {El motor Bullet Featherstone no entrega la velocidad de los links};
-    \node[clave, col, below=2mm of h3] (a3) {Volver a \textbf{DART}; garra con 2 juntas y un mismo comando};
-    \node[col, below=4mm of a1] (b1) {El codo quedaba\\\textbf{trabado} en su tope};
-    \node[col, below=4mm of a2] (b2) {DART traba una junta comandada \textbf{exactamente} en su límite};
-    \node[clave, col, below=4mm of a3] (b3) {\textbf{Límites blandos}: 0,02 rad antes de cada tope};
-    \foreach \r in {a, b} { \draw[flecha] (\r1) -- (\r2); \draw[flecha] (\r2) -- (\r3); }
-  \end{tikzpicture}
-  \vfill
-  {\small Ambos se confirmaron con experimentos dirigidos antes de cambiar el código, y quedaron cubiertos por pruebas.}
+  \framesubtitle{Los problemas caros estuvieron en Gazebo, no en el código propio}
+  \begin{table}
+    \centering
+    \caption{Problemas encontrados y su solución.}
+    \scriptsize
+    \begin{tabular}{@{} p{3.1cm} p{4.6cm} p{4.6cm} @{}}
+      \toprule
+      \textbf{Síntoma} & \textbf{Causa} & \textbf{Solución} \\
+      \midrule
+      Gazebo no encontraba las mallas & No entiende \texttt{package://} & \texttt{GZ\_SIM\_RESOURCE\_PATH} en el launch \\
+      El brazo caía a la pose estirada al arrancar & Solo el estado inicial valía HOME & \texttt{initial\_value} también en el comando \\
+      Los dedos de la pinza no se movían & Límite inferior igual a la posición cerrada: DART traba la junta & Límite en $-2$\,mm; 2 tests lo vigilan \\
+      El joystick fallaba en el contenedor & La simulación va más lenta que el tiempo real & La prueba mide en tiempo simulado \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
 \end{frame}
 
 %--------------------------------------
 \subsection{Conclusiones}
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{Octavius cumple el enunciado y queda listo para la prueba con hardware}
-  \begin{columns}[t, onlytextwidth]
+  \framesubtitle{El robot real se integró sin tocar su modelo}
+  \begin{columns}[c, onlytextwidth]
     \column{0.5\textwidth}
-    \textbf{Conclusiones}
+    \textbf{Lo que se logró}
     \begin{itemize}
-      \item Modelo XACRO de \textbf{6 GDL} con cinemática DH validada
-      \item \textbf{2 sensores} en el brazo, verificados con datos
-      \item Control por posición: la teoría ($\tau = 0{,}1$ s) \textbf{coincide} con lo medido
-      \item Proyecto \textbf{reproducible}, probado en un PC limpio
+      \item El modelo oficial de KUKA, sin modificar, con pedestal, pinza y sensores propios
+      \item Control con teclado y joystick; casi todo el código del brazo anterior se reutilizó
+      \item Entrega que se instala y se prueba sola en un PC limpio
     \end{itemize}
-    \column{0.46\textwidth}
-    \textbf{Trabajo futuro}
+    \column{0.47\textwidth}
+    \textbf{Lo que falta}
     \begin{itemize}
-      \item Probar la \textbf{ESP32 con el joystick} físico
-      \item Encoder de cuadratura simulado (método de clases)
-      \item Planificar trayectorias con MoveIt
-      \item Llevar el control a servos reales
+      \item Probar con la \textbf{ESP32 real}
+      \item Planificar trayectorias (MoveIt con \texttt{kuka\_kr\_moveit\_config})
+      \item Pick and place; reutilizar \texttt{kr4\_description} en la interfaz visual del otro ramo
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -501,70 +439,39 @@ float normalize_axis(int raw, int center) {
 \appendix
 
 %--------------------------------------
-\begin{frame}[fragile]{Anexo A: orden de arranque}
-  \framesubtitle{Detalle: el \textit{launch} activa los controladores en orden}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.42\textwidth}
-    \centering
-    \begin{tikzpicture}[node distance=6mm]
-      \node[nodo] (a) {ros\_gz\_sim create\\{\tiny\mdseries el robot existe}};
-      \node[nodo, below=of a] (b) {joint\_state\_broadcaster};
-      \node[nodo, below=of b] (c) {arm\_controller\\gripper\_controller};
-      \draw[flecha] (a) -- node[rotulo, right] {termina} (b);
-      \draw[flecha] (b) -- node[rotulo, right] {termina} (c);
-    \end{tikzpicture}
-    \column{0.55\textwidth}
-    Si un controlador se activa \textbf{antes} de que el robot exista, falla. El \textit{launch} encadena cada paso al \textbf{fin del anterior}:
-\begin{lstlisting}[language=Python]
-RegisterEventHandler(OnProcessExit(
-    target_action=spawn_robot,
-    on_exit=[joint_state_broadcaster])),
-RegisterEventHandler(OnProcessExit(
-    target_action=joint_state_broadcaster,
-    on_exit=[arm_controller, gripper_controller])),
-\end{lstlisting}
-    {\scriptsize Archivo: \texttt{octavius\_bringup/launch/gazebo.launch.py}}
-  \end{columns}
+\begin{frame}[fragile]{Anexo A: cómo ejecutarlo}
+  \begin{lstlisting}[language=bash, basicstyle=\ttfamily\scriptsize]
+source /opt/ros/jazzy/setup.bash
+rosdep install --from-paths src --ignore-src -y
+colcon build && source install/setup.bash
+
+ros2 launch kr4_bringup bringup_launch.py       # Gazebo + RViz + control
+ros2 run kr4_bringup keyboard_teleop            # en otra terminal
+ros2 topic pub -r 20 /kr4/joystick sensor_msgs/msg/Joy "{axes: [0.5, 0.0]}"
+  \end{lstlisting}
+  \vspace{2mm}
+  {\small Con la ESP32: agregar \texttt{use\_microros:=true serial\_port:=/dev/ttyUSB0}. Pruebas: \texttt{colcon test}, \texttt{scripts/integration\_test.py} y \texttt{scripts/clean\_room\_test.sh}.}
 \end{frame}
 
 %--------------------------------------
-\begin{frame}{Anexo B: cinemática Denavit--Hartenberg}
-  \framesubtitle{Tabla validada frente al URDF y a la TF}
-  \begin{columns}[c, onlytextwidth]
-    \column{0.5\textwidth}
-    \begin{table}
-      \centering
-      \caption{Parámetros DH estándar de Octavius.}
-      \scriptsize
-      \begin{tabular}{@{} c c c c c @{}}
-        \toprule
-        $i$ & $\theta_i$ & $d_i$ [m] & $a_i$ [m] & $\alpha_i$ \\
-        \midrule
-        1 & $q_1$ & 0,11 & 0 & $-90^\circ$ \\
-        2 & $q_2 - 90^\circ$ & 0 & 0,25 & 0 \\
-        3 & $q_3$ & 0 & 0,20 & 0 \\
-        4 & $q_4 + 90^\circ$ & 0 & 0 & $+90^\circ$ \\
-        5 & $q_5$ & 0,06 & 0 & 0 \\
-        \bottomrule
-      \end{tabular}
-    \end{table}
-    \begin{equation}
-      A_i = R_z(\theta_i)\,T_z(d_i)\,T_x(a_i)\,R_x(\alpha_i)
-    \end{equation}
-    \column{0.46\textwidth}
+\begin{frame}{Anexo B: poses para llegar a los objetos}
+  \begin{table}
     \centering
-    {\Huge\bfseries\color{tPrim} $3\cdot10^{-16}$ m}\\
-    {\scriptsize error máximo frente al URDF en 200 poses aleatorias}
-    \vfill
-    \begin{itemize}
-      \item Coincide también con la TF real de \texttt{robot\_state\_publisher}
-      \item Se usó para calcular la pose de la Figura~1
-    \end{itemize}
-  \end{columns}
-  \fuente{convención DH de \cite{spong}; validación numérica propia \cite{octaviusdoc}.}
+    \caption{Pinza hacia abajo, dedos alineados con el eje $y$ (cinemática inversa numérica).}
+    \scriptsize
+    \begin{tabular}{@{} l l r r r r r r @{}}
+      \toprule
+      \textbf{Objeto} & \textbf{Posición [m]} & A1 & A2 & A3 & A4 & A5 & A6 \\
+      \midrule
+      Cubo rojo & (0,35; 0,10; 0,57) & $-15{,}9^{\circ}$ & $-23{,}3^{\circ}$ & 98,7° & 0° & 14,6° & $-15{,}9^{\circ}$ \\
+      Cilindro azul & (0,30; $-0{,}18$; 0,58) & 31,0° & $-26{,}1^{\circ}$ & 103,1° & 0° & 13,0° & 31,0° \\
+      Cubo verde & (0,40; 0,28; 0,57) & $-35{,}0^{\circ}$ & $-10{,}9^{\circ}$ & 63,6° & 0° & 37,2° & $-35{,}0^{\circ}$ \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
 \end{frame}
 
-
+%--------------------------------------
 \begin{frame}[allowframebreaks]{Referencias}
   \nocite{*}
   \bibliography{referencias}

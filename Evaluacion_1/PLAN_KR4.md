@@ -193,12 +193,19 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - **Problema encontrado en la primera corrida:** el paso del joystick fallaba en el contenedor (A1 = 0,95 en vez de 1,0 a 1,1). Sin GPU la simulación va más lenta que el tiempo real, y la prueba medía los 2 s con el reloj del PC. Ahora mide en tiempo simulado (`use_sim_time`).
   - **Falta para entregar:** el zip aún trae la documentación y la presentación de Octavius (un archivo con ese nombre). Se reemplazan en la fase 7, y el zip definitivo se genera al final.
 
-### Fase 7: Documentación y presentación (R12, R13)
+### Fase 7: Documentación y presentación (R12, R13) ✅ (1 dic 2026)
 
 - README y `DOCUMENTACION.md` del KR 4: ficha técnica, cadena cinemática y origen del modelo con su licencia.
 - Tutorial en PDF y editable.
 - Presentación Beamer USACH de 15 minutos o menos.
 - **Hecho cuando:** el checklist de la pauta queda completo.
+- **Resultado:**
+  - **README.md y DOCUMENTACION.md** reescritos para el KR 4: ficha técnica con su fuente, origen y licencia del modelo, tutorial en el orden en que se construyó cada pieza, resultados medidos, problemas con su solución, límites y 16 referencias. Las figuras 2, 4 y 6 son renders del mismo URDF, hechos con un visor en three.js, porque no se pudo capturar la ventana de Gazebo en este PC.
+  - **Figuras reales** en `docs/img/`, generadas con datos de la simulación: imagen de la cámara sobre el cubo rojo, respuesta articular medida contra comando, IMU, árbol TF (`view_frames`), árbol URDF (`urdf_to_graphviz`) y grafo de nodos.
+  - **Tutorial** en `docs/tutorial/`: `tutorial.pdf` (20 páginas) y `tutorial.docx` (editable), generados desde `DOCUMENTACION.md` con `docs/tutorial/build.sh` (pandoc y TeX Live en Docker).
+  - **Presentación** Beamer USACH en `presentacion/`: `Presentacion_KR4.pdf` con 16 láminas de exposición (unos 15 min), 3 anexos y referencias; las fuentes `main.tex` y `frames.tex` son el editable.
+  - **Limpieza:** se quitaron las imágenes, los logs de evidencia y la presentación de Octavius. `PLAN_DE_TRABAJO.md` queda como registro histórico, con un aviso al inicio.
+  - **Sin verificar:** el PDF y la presentación se revisaron como imágenes, no se leyeron en voz alta ni se cronometró la exposición. La prueba en limpio no se repitió con los documentos nuevos, que no tocan código.
 
 ### Fase 8 (opcional, solo con el núcleo terminado)
 

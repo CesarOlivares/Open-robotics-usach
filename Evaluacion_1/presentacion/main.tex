@@ -4,11 +4,11 @@
 \usepackage[spanish,es-tabla]{babel}
 
 % Document metadata
-\title{Proyecto Octavius}
-\subtitle{Brazo de 6 GDL con ROS~2}
+\title{KUKA KR 4 R600 en ROS~2}
+\subtitle{Un brazo industrial real, sobre su pedestal, en Gazebo}
 \author[COL]{Cesar Olivares Lavalovich \\[0.4em] {\small Profesor: José Pascal}}
 \institute{Universidad de Santiago de Chile}
-\date{Open Robotics --- 22 de noviembre de 2026}
+\date{Open Robotics --- diciembre de 2026}
 
 % Imagen para la página del título (utilice la opción includegraphics para dimensionarla/ubicarla correctamente)
 \titlegraphic{\includegraphics[height=\paperheight]{usach.jpg}}
@@ -44,7 +44,7 @@
 \newcommand{\fuente}[1]{\par\vfill{\tiny\color{gray}Fuente: #1}}
 
 % ------ Estilo de los fragmentos de código ------
-\lstdefinestyle{octavius}{
+\lstdefinestyle{kr4}{
   basicstyle=\ttfamily\scriptsize,
   keywordstyle=\color{tAccent}\bfseries,
   commentstyle=\color{gray}\itshape,
@@ -55,7 +55,7 @@
   showstringspaces=false, columns=fullflexible, keepspaces=true,
   literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1,
 }
-\lstset{style=octavius}
+\lstset{style=kr4}
 \lstdefinelanguage{XML2}{language=XML, morekeywords={name,type,axis,lower,upper,xyz,rpy}}
 
 % ------ Estilos de los diagramas (colores del tema) ------

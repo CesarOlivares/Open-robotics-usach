@@ -1,3 +1,5 @@
+> **Registro histórico.** Este es el plan del brazo anterior (Octavius), que la Evaluación 1 reemplazó por el KUKA KR 4 R600. El plan vigente es [`PLAN_KR4.md`](PLAN_KR4.md); el estado final de Octavius está en el tag de git `octavius-final`.
+
 # Plan de trabajo — Proyecto **Octavius**: brazo manipulador simulado con ROS 2
 
 | | |
