@@ -119,7 +119,6 @@ El último comando es lo que usamos para probar el joystick sin la ESP32: nos ha
   <name>kr4_description</name>          <!-- el nombre de la caja -->
   <version>0.1.0</version>
   <description>Modelo URDF/XACRO del brazo ...</description>
-  <buildtool_depend>ament_cmake</buildtool_depend>   <!-- cómo se "arma" -->
   <exec_depend>xacro</exec_depend>                    <!-- lo que necesita -->
   <exec_depend>robot_state_publisher</exec_depend>
 </package>
@@ -132,12 +131,12 @@ Dice cómo se llama, cuál es su tipo de compilación y de qué otros paquetes d
 | | `kr4_description` | `kr4_control` | `kr4_bringup` |
 |---|---|---|---|
 | Para qué | El **modelo** del robot | **Controlarlo**: PID y nodos de comando | **Arrancar** la simulación |
-| Tipo | `ament_cmake` | `ament_python` | `ament_cmake` |
+| Tipo | `ament_python` | `ament_python` | `ament_python` |
 | Qué lleva | `urdf/` (los xacro), `meshes/` (las mallas 3D), `launch/` y `rviz/` | `config/` (`controllers.yaml`, `teleop.yaml`) y el código Python de los nodos | `launch/`, `config/` (bridge, RViz) y `worlds/` |
-| Archivo de armado | `CMakeLists.txt`: solo dice qué carpetas copiar | `setup.py`: carpetas a copiar y programas ejecutables | `CMakeLists.txt`: solo dice qué carpetas copiar |
+| Archivo de armado | `setup.py`: dice qué carpetas copiar | `setup.py`: carpetas a copiar y programas ejecutables | `setup.py`: dice qué carpetas copiar |
 | Código propio | Ninguno: son puros archivos de descripción | `arm_commander`, `keyboard_teleop` | Ninguno: solo launch y configuración |
 
-**"Tipo" ament_cmake o ament_python** es solo el sistema con que se arma la caja. `ament_cmake` sirve para C++ y para cajas de puros archivos, como la nuestra del modelo. `ament_python` sirve para código en Python. Para quien está estudiando no cambia nada: los dos se arman con el mismo comando.
+**"Tipo" ament_python** es el sistema con que se arma la caja. Los tres paquetes usan el mismo, como en clases; en el `package.xml` se declara al final, en `<build_type>ament_python</build_type>`. Existe también `ament_cmake`, que sirve para C++, pero en este proyecto no hay código C/C++ y no lo usamos. Los paquetes que son solo archivos (el modelo, el arranque) llevan un `setup.py` que dice qué carpetas copiar.
 
 **Por qué tres y no uno.** Cada caja tiene un solo trabajo. El modelo se puede llevar a otro lado (por ejemplo, a la interfaz visual de otro ramo) sin cargar con Gazebo ni controladores; el control se puede cambiar (otras ganancias, otro controlador) sin tocar el modelo ni el arranque. Es la misma división del workspace de clases (`arm_robot_description` y `arm_robot_controller`). El controlador en sí, `pid_controller`, no lo escribimos: viene en `ros2_controllers`; `kr4_control` lo configura y le manda las referencias.
 
@@ -525,7 +524,7 @@ La Parte I explicó las piezas en general, con el proyecto como ejemplo. Esta pa
 
 ```
 Evaluacion_1/
-├── src/kr4_description/        EL MODELO (ament_cmake: solo archivos)
+├── src/kr4_description/        EL MODELO (ament_python: solo archivos)
 │   ├── urdf/                   robot, kr4_r600, pedestal, gripper, sensors,
 │   │                           ros2_control, materials, inertial (.xacro)
 │   ├── meshes/kr4_r600/        mallas 3D de KUKA (.dae y .stl)
@@ -536,7 +535,7 @@ Evaluacion_1/
 │   ├── config/                 controllers.yaml (PID), teleop.yaml
 │   ├── kr4_control/            arm_commander, arm_logic, keyboard_teleop
 │   └── test/                   28 pruebas
-├── src/kr4_bringup/            ARRANCAR LA SIMULACIÓN (ament_cmake)
+├── src/kr4_bringup/            ARRANCAR LA SIMULACIÓN (ament_python)
 │   ├── launch/                 gazebo_launch, bringup_launch, microros_agent_launch
 │   ├── config/                 gz_bridge.yaml, bringup.rviz
 │   └── worlds/workcell.sdf     suelo, mesa y tres objetos
@@ -949,7 +948,7 @@ ros2 run kr4_control keyboard_teleop             # en otra terminal (necesita un
 
 ### 16.2 Las pruebas: qué se prueba y con qué
 
-**55 pruebas automáticas** (`colcon test`), sin abrir Gazebo:
+**47 pruebas automáticas** (`colcon test`), sin abrir Gazebo:
 
 | Grupo | Cantidad | Qué comprueban |
 |---|---|---|
@@ -957,8 +956,9 @@ ros2 run kr4_control keyboard_teleop             # en otra terminal (necesita un
 | Consistencia (`test_config_consistency.py`) | 15 | que URDF, `controllers.yaml`, `teleop.yaml` y el firmware nombren las mismas cosas |
 | Modelo (`test_robot_model.py`) | 12 | rangos contra la hoja de datos, pedestal, TCP en HOME, alcance, pinza, sensores |
 | Estilo en `kr4_control` | 3 | flake8, pep257, copyright |
-| Estilo y formato en `kr4_description` | 13 | copyright, flake8, pep257, lint de CMake y xmllint |
-| Bridge (`test_bridge.py`, en `kr4_bringup`) | 2 | que cada sensor del URDF tenga su puente a ROS |
+| Estilo en `kr4_description` | 3 | flake8, pep257, copyright |
+| Estilo en `kr4_bringup` | 3 | flake8, pep257, copyright |
+| Bridge (`test_bridge.py`, en `kr4_bringup`) | 1 | que cada sensor del URDF tenga su puente a ROS |
 
 **Pruebas con la simulación corriendo** (en `scripts/`):
 
@@ -970,7 +970,7 @@ ros2 run kr4_control keyboard_teleop             # en otra terminal (necesita un
 | `probar_alcance.py` | lleva la pinza a los 3 objetos y mide el error y si los mueve |
 | `figuras_ciclo.py` | graba un ciclo de movimiento y dibuja las figuras de la documentación |
 
-**Prueba en un PC limpio** (`clean_room_test.sh`): un contenedor Docker con `ros:jazzy` sin nada instalado descomprime el zip de entrega, instala dependencias con `rosdep`, compila, corre los 55 tests, levanta la simulación y ejecuta la prueba de integración. Es la forma de comprobar que el profesor podrá reproducir todo.
+**Prueba en un PC limpio** (`clean_room_test.sh`): un contenedor Docker con `ros:jazzy` sin nada instalado descomprime el zip de entrega, instala dependencias con `rosdep`, compila, corre los 47 tests, levanta la simulación y ejecuta la prueba de integración. Es la forma de comprobar que el profesor podrá reproducir todo.
 
 **Un consejo práctico:** si tienes otra simulación de ROS 2 corriendo (por ejemplo, el hexápodo), usa `export ROS_DOMAIN_ID=42` en las terminales de este proyecto. Dos simulaciones en el mismo dominio se mezclan los tópicos y las pruebas dan resultados raros.
 
@@ -984,7 +984,7 @@ Todo lo que se afirma tiene una medición detrás. Las fuentes están en `docs/e
 
 | Qué | Resultado | Cómo se midió |
 |---|---|---|
-| Pruebas automáticas | 55 de 55 | `colcon test` |
+| Pruebas automáticas | 47 de 47 | `colcon test` |
 | Rangos de los 6 ejes | coinciden con la hoja de datos | `test_robot_model.py` |
 | Alcance del brazo | 601 mm | `test_robot_model.py` |
 | TCP en HOME | (385, 0, 640) mm sobre la base | `test_robot_model.py` y `tf2_echo` |
@@ -1205,7 +1205,7 @@ Las 6 juntas pasaron a interfaz de esfuerzo, se agregó el `pid_controller` con 
 ### G. Pruebas y honestidad
 
 **¿Cómo saben que funciona?**
-55 pruebas automáticas, una prueba de integración de 6 pasos en la simulación, mediciones de la respuesta al escalón y de la estabilidad en HOME, y una prueba en un contenedor limpio de Docker que repite todo desde el zip.
+47 pruebas automáticas, una prueba de integración de 6 pasos en la simulación, mediciones de la respuesta al escalón y de la estabilidad en HOME, y una prueba en un contenedor limpio de Docker que repite todo desde el zip.
 
 **¿Qué falta o qué no se pudo comprobar?**
 La ESP32 real, el teclado en una terminal real (se probó con los mismos mensajes), y el cubo verde y el cilindro azul: con rampa la pinza llega a los dos, pero el verde (girado 29°) no cabe limpio entre los dedos y el cilindro termina a 220 mm de su lugar.
@@ -1231,7 +1231,7 @@ No planifica trayectorias, no hace PTP a las velocidades del robot real, no usa 
 | `arm_commander` | paso 0,05 rad; joystick 0,5 rad/s; zona muerta 0,1; watchdog 0,2 s; margen 0,02 rad; HOME a 0,8 rad/s |
 | Respuesta al escalón de 0,2 rad | sobrepaso ≤ 4,8 %; asentamiento ≤ 0,30 s; error final ≤ 0,06° |
 | HOME 60 s | 0,00° de desvío (59.972 muestras) |
-| Pruebas | 55 automáticas; 6 pasos de integración |
+| Pruebas | 47 automáticas; 6 pasos de integración |
 | Cubo rojo con rampa de 2 s | 0,0 mm movido; 15 puntos a < 0,3° |
 
 ---

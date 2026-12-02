@@ -98,12 +98,12 @@ Con un escalón de 0,2 rad, los seis ejes se asientan en menos de 0,30 s, con so
 ## Pruebas
 
 ```bash
-colcon test && colcon test-result --verbose     # 55 tests
+colcon test && colcon test-result --verbose     # 47 tests
 python3 scripts/integration_test.py             # con la simulación en marcha
 ./scripts/clean_room_test.sh                    # PC limpio con Docker (10 a 15 min)
 ```
 
-La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip de entrega y sigue estos pasos. Su último resultado, con 55 tests y los 6 pasos de integración, está en [`docs/evidencia/`](docs/evidencia/prueba_en_limpio_pid_2026-12-02.log).
+La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip de entrega y sigue estos pasos. Su último resultado, con 47 tests y los 6 pasos de integración, está en [`docs/evidencia/`](docs/evidencia/prueba_en_limpio_pid_2026-12-02.log).
 
 ## Limitaciones
 

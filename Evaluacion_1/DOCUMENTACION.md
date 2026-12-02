@@ -61,7 +61,7 @@ El proyecto cumple la pauta completa en simulación. Lo único que depende de ha
 
 | # | Requisito | Cómo se cumple | Verificación | Estado |
 |--|--------------|------------------------|-------------------|-----|
-| R1 | Paquete con sus directorios | Workspace colcon con `kr4_description` (ament_cmake), `kr4_control` (ament_python) y `kr4_bringup` (ament_cmake) | `colcon build` sin errores | ✅ |
+| R1 | Paquete con sus directorios | Workspace colcon con los tres paquetes `kr4_description`, `kr4_control` y `kr4_bringup` (todos ament_python) | `colcon build` sin errores | ✅ |
 | R2 | Robot articulado en URDF/XACRO | `robot.xacro` con 6 ejes de KUKA, pedestal, pinza y sensores (§5.2) | `check_urdf`, `test_robot_model.py` | ✅ |
 | R3 | Modelo en RViz | `display_launch.py` | Ejecución sin errores | ✅ |
 | R4 | `joint_state_publisher` | `joint_state_publisher_gui`, un slider por eje, parte en HOME | `/joint_states` en HOME | ✅ |
@@ -74,7 +74,7 @@ El proyecto cumple la pauta completa en simulación. Lo único que depende de ha
 | R11 | Estructura de carpetas | Estándar ROS 2 (Anexo A) | Revisión | ✅ |
 | R12 | Presentación PDF + editable, ≤ 15 min | `presentacion/` (Beamer, plantilla USACH) | Checklist de formato | ✅ |
 | R13 | Tutorial PDF + editable | Este documento: `DOCUMENTACION.md` (editable) y `docs/tutorial/` (PDF y DOCX) | Checklist de formato | ✅ |
-| R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 55 tests, 6 pasos de integración | ✅ |
+| R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 47 tests, 6 pasos de integración | ✅ |
 
 ---
 
@@ -146,9 +146,9 @@ Un workspace de colcon con tres paquetes:
 
 | Paquete | Tipo | Contenido |
 |---|---|---|
-| `kr4_description` | ament_cmake | `urdf/` (xacro), `meshes/` (mallas de KUKA), `launch/`, `rviz/`, `config/` |
+| `kr4_description` | ament_python | `urdf/` (xacro), `meshes/` (mallas de KUKA), `launch/`, `rviz/`, `config/` |
 | `kr4_control` | ament_python | `config/` (controllers.yaml, teleop.yaml), nodos `arm_commander` y `keyboard_teleop`, tests |
-| `kr4_bringup` | ament_cmake | `launch/`, `config/` (bridge, RViz), `worlds/` |
+| `kr4_bringup` | ament_python | `launch/`, `config/` (bridge, RViz), `worlds/` |
 
 Las dependencias están declaradas en los `package.xml`, así que `rosdep install` instala todo lo necesario en un PC nuevo.
 
@@ -474,7 +474,7 @@ Si no se quiere compilar el agente, `agent:=docker` usa la imagen oficial `micro
 ### 6.5 Pruebas
 
 ```bash
-colcon test && colcon test-result --verbose       # 55 tests
+colcon test && colcon test-result --verbose       # 47 tests
 python3 scripts/integration_test.py              # con la simulación en marcha
 ./scripts/clean_room_test.sh                     # PC limpio con Docker (10 a 15 min)
 ./scripts/make_release.sh                        # genera cesar_olivares_2026_2.zip
@@ -490,13 +490,13 @@ python3 scripts/integration_test.py              # con la simulación en marcha
 
 | Prueba | Qué comprueba | Resultado |
 |---|---|---|
-| `colcon test` | 55 tests: lógica de control, consistencia entre URDF y YAML, modelo contra la hoja de datos, estilo (flake8, pep257, copyright) | 55 de 55, 0 fallas |
+| `colcon test` | 47 tests: lógica de control, consistencia entre URDF y YAML, modelo contra la hoja de datos, estilo (flake8, pep257, copyright) | 47 de 47, 0 fallas |
 | `test_robot_model.py` | Rangos de los 6 ejes, altura del pedestal, TCP en HOME, alcance, pinza, sensores | Pasa |
 | `scripts/integration_test.py` | 6 pasos con la simulación corriendo: teclado, joystick, zona muerta, saturación y HOME | Los 6 pasos coinciden |
 | `scripts/prueba_escalon.py` | Escalón de 0,2 rad en cada eje, desde HOME y con el brazo estirado | Sobrepaso ≤ 4,8 %, asentamiento ≤ 0,30 s, error final ≤ 0,06° (Tabla 7) |
 | `scripts/prueba_sostener_pid.py` | El PID sostiene el brazo contra la gravedad, 60 s en HOME y 20 s estirado | 0,00° de desvío; torque igual al de gravedad calculado |
 | `scripts/probar_alcance.py` | Los 3 objetos de la mesa, con la referencia en rampa | 15 puntos a menos de 0,3°; cubo rojo intacto |
-| Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep`, `colcon build`, `colcon test`, `bringup_launch.py` y la prueba de integración, desde el zip | Pasó completa: 55 tests, 3 controladores activos, 6 pasos de integración |
+| Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep`, `colcon build`, `colcon test`, `bringup_launch.py` y la prueba de integración, desde el zip | Pasó completa: 47 tests, 3 controladores activos, 6 pasos de integración |
 
 ### 7.2 Estabilidad en HOME
 
@@ -657,7 +657,7 @@ Evaluacion_1/
 ├── PLAN_PID.md                       plan por fases del control PID y su resultado
 ├── PLAN_DE_TRABAJO.md                plan del brazo anterior (Octavius), solo registro
 ├── src/
-│   ├── kr4_description/              ament_cmake: el modelo
+│   ├── kr4_description/              ament_python: el modelo
 │   │   ├── urdf/                     robot, kr4_r600, pedestal, gripper, sensors,
 │   │   │                             ros2_control, materials, inertial (.xacro)
 │   │   ├── meshes/kr4_r600/          mallas visuales (.dae) y de colisión (.stl) de KUKA
@@ -668,7 +668,7 @@ Evaluacion_1/
 │   │   ├── config/                   controllers.yaml (PID), teleop.yaml
 │   │   ├── kr4_control/              arm_commander.py, arm_logic.py, keyboard_teleop.py
 │   │   └── test/                     tests unitarios y de consistencia
-│   └── kr4_bringup/                  ament_cmake: arranque de la simulación
+│   └── kr4_bringup/                  ament_python: arranque de la simulación
 │       ├── launch/                   gazebo_launch.py, bringup_launch.py,
 │       │                             microros_agent_launch.py
 │       ├── config/                   gz_bridge.yaml, bringup.rviz
