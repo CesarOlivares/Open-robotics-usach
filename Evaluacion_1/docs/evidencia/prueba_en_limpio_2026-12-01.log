@@ -1,0 +1,87 @@
+=================== README 2. Instalación ===================
+(rosdep ya inicializado)
+Warning: running 'rosdep update' as root is not recommended.
+  You should run 'sudo rosdep fix-permissions' and invoke 'rosdep update' again without sudo.
+executing command [apt-get install -y -qq ros-jazzy-joint-state-publisher]
+executing command [apt-get install -y -qq ros-jazzy-joint-state-publisher-gui]
+#All required rosdeps installed successfully
+rosdep exit: 0
+
+=================== README 3. Compilación ===================
+Starting >>> kr4_bringup
+Finished <<< kr4_bringup [2.50s]
+
+Summary: 2 packages finished [4.89s]
+
+=================== Tests (colcon test) ===================
+Summary: 46 tests, 0 errors, 0 failures, 0 skipped
+
+=================== README 4.1 display_launch.py (sin GUI: use_gui:=false, RViz falla sin pantalla) ===================
+['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6', 'gripper_left_joint', 'gripper_right_joint']
+---
+
+=================== README 4.2 bringup_launch.py headless ===================
+[INFO] [1796169909.541238404] [_ros2cli_8840]: waiting for service /controller_manager/list_controllers to become available...
+gripper_controller      position_controllers/JointGroupPositionController  active
+arm_controller          position_controllers/JointGroupPositionController  active
+joint_state_broadcaster joint_state_broadcaster/JointStateBroadcaster      active
+
+=================== README 5. Verificación rápida (sensores) ===================
+average rate: 13.275
+average rate: 85.764
+
+=================== Prueba funcional teclado/joystick (integration_test.py) ===================
+1) Estado inicial: HOME de KUKA, pinza cerrada
+   joint_1              medido +0.000   esperado +0.000
+   joint_2              medido -1.571   esperado -1.571
+   joint_3              medido +1.571   esperado +1.571
+   joint_4              medido -0.000   esperado +0.000
+   joint_5              medido -0.000   esperado +0.000
+   joint_6              medido +0.000   esperado +0.000
+   gripper_left_joint   medido -0.000   esperado +0.000
+2) Teclado: 6×w, 4×r, 3×t, 3×e, a → A3 +0.30, A4 +0.20, A5 +0.15, A6 +0.15, pinza 0.025
+   joint_1              medido +0.000   esperado +0.000
+   joint_2              medido -1.571   esperado -1.571
+   joint_3              medido +1.871   esperado +1.871
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.150   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+3) Joystick X=+1, Y=-0.6 por 2 s → A1 ≈ +1.05, A2 ≈ HOME − 0.63 (quieto tras soltar)
+   joint_1              medido +1.080   esperado +1.050
+   joint_2              medido -2.219   esperado -2.201
+   joint_3              medido +1.871   esperado +1.871
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.150   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+4) Joystick 0.05 (bajo zona muerta 0.1) → sin cambios
+   joint_1              medido +1.080   esperado +1.050
+   joint_2              medido -2.219   esperado -2.201
+   joint_3              medido +1.871   esperado +1.871
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.150   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+5) A3 con 100 pulsaciones → saturado en 2.598 (límite 2.618 − margen 0.02)
+   joint_1              medido +1.080   esperado +1.050
+   joint_2              medido -2.219   esperado -2.201
+   joint_3              medido +2.598   esperado +2.598
+   joint_4              medido +0.200   esperado +0.200
+   joint_5              medido +0.150   esperado +0.150
+   joint_6              medido +0.150   esperado +0.150
+   gripper_left_joint   medido +0.025   esperado +0.025
+6) Home (h) → todo vuelve a (0, -90°, +90°, 0, 0, 0); la pinza no cambia
+   joint_1              medido +0.001   esperado +0.000
+   joint_2              medido -1.571   esperado -1.571
+   joint_3              medido +1.571   esperado +1.571
+   joint_4              medido +0.000   esperado +0.000
+   joint_5              medido +0.000   esperado +0.000
+   joint_6              medido +0.000   esperado +0.000
+   gripper_left_joint   medido +0.025   esperado +0.025
+
+Todos los pasos coinciden con lo esperado.
+
+=================== Errores en el log del launch ===================
+
+FIN DE LA PRUEBA EN LIMPIO

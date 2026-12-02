@@ -177,7 +177,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
     - **Placa física:** las pruebas H1 a H15 de [`docs/pruebas_hardware.md`](docs/pruebas_hardware.md) quedan pendientes hasta tener la ESP32 y el joystick conectados.
     - **Compilación:** el firmware no se recompiló con los nombres nuevos, porque este PC no tiene `arduino-cli`. En Octavius compiló con 0 errores, y el cambio es solo de nombres. Se recompila al cargarlo desde el Arduino IDE.
 
-### Fase 6: Lanzamiento único y entrega reproducible (R10, R11, R14)
+### Fase 6: Lanzamiento único y entrega reproducible (R10, R11, R14) ✅ (1 dic 2026)
 
 - `bringup_launch.py` con argumentos.
 - Prueba de integración y prueba en un PC limpio (Docker).
@@ -186,6 +186,12 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
   - Un comando levanta todo.
   - La prueba en limpio pasa completa.
   - El zip compila en una carpeta nueva.
+- **Resultado:**
+  - **Un comando:** `ros2 launch kr4_bringup bringup_launch.py` levanta Gazebo, RViz, los controladores, el puente de sensores y `arm_commander`. Con `use_microros:=true` agrega el agente de la ESP32. Argumentos: `world`, `use_rviz`, `headless`, `use_microros`, `serial_port` y `agent`. El teclado se lanza aparte, en su propia terminal, porque necesita leer de ella.
+  - **Zip:** `scripts/make_release.sh` genera `cesar_olivares_2026_2.zip` desde el último commit (6,1 MB, sin `build/`, `install/` ni `log/`).
+  - **Prueba en un PC limpio** (`scripts/clean_room_test.sh`, Docker con `ros:jazzy` sin nada instalado): descomprime el zip, `rosdep install`, `colcon build`, `colcon test`, `display_launch.py` y `bringup_launch.py` headless con la prueba de integración. Pasó completa: `rosdep` sin errores, 46 tests sin fallas, los 3 controladores activos, cámara a 13,3 Hz e IMU a 85,8 Hz, y los 6 pasos de la prueba de integración. Log en [`docs/evidencia/prueba_en_limpio_2026-12-01.log`](docs/evidencia/prueba_en_limpio_2026-12-01.log).
+  - **Problema encontrado en la primera corrida:** el paso del joystick fallaba en el contenedor (A1 = 0,95 en vez de 1,0 a 1,1). Sin GPU la simulación va más lenta que el tiempo real, y la prueba medía los 2 s con el reloj del PC. Ahora mide en tiempo simulado (`use_sim_time`).
+  - **Falta para entregar:** el zip aún trae la documentación y la presentación de Octavius (un archivo con ese nombre). Se reemplazan en la fase 7, y el zip definitivo se genera al final.
 
 ### Fase 7: Documentación y presentación (R12, R13)
 
