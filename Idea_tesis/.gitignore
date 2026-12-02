@@ -1,0 +1,24 @@
+build/
+install/
+log/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.zip
+
+# Auxiliares de LaTeX de los documentos heredados de la Evaluación 2
+docs/heredado/plan/*.aux
+docs/heredado/plan/*.log
+docs/heredado/plan/*.out
+docs/heredado/plan/*.toc
+docs/heredado/informe/*.aux
+docs/heredado/informe/*.log
+docs/heredado/informe/*.out
+docs/heredado/informe/*.toc
+docs/heredado/informe/*.xdv
+docs/heredado/informe/*.synctex.gz
+
+# Terreno generado (se regenera con scripts/generar_terreno.py)
+data/terreno/*.png
+data/terreno/*.tif
+data/terreno/*.stl

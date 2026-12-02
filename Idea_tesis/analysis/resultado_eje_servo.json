@@ -1,0 +1,118 @@
+{
+  "E2 (centrado, hoja)": {
+    "L1_min_mm": 40.349999999999994,
+    "L2_min_mm": 45.699999999999996,
+    "femur_extension_mm": [
+      20.35,
+      20.35
+    ],
+    "rodilla_extension_mm": [
+      20.35,
+      20.35
+    ],
+    "torque_femur_interior": 0.14251486814574532,
+    "torque_femur_exterior": 0.5055146652582556,
+    "torque_tibia_interior": 0.1750338315866571,
+    "torque_tibia_exterior": 0.18741009807605952,
+    "torque_femur_max": 0.5055146652582556,
+    "torque_tibia_max": 0.18741009807605952,
+    "fs_torque": 2.1364365353243575,
+    "altura_libre_mm": 62.5,
+    "servos_vecinos_mm": 17.811624526242078,
+    "fallan": []
+  },
+  "fémur→cuerpo, rodilla→cuerpo": {
+    "L1_min_mm": 49.99999999999999,
+    "L2_min_mm": 45.0,
+    "femur_extension_mm": [
+      30.0,
+      10.0
+    ],
+    "rodilla_extension_mm": [
+      30.0,
+      10.0
+    ],
+    "torque_femur_interior": 0.14781376938521198,
+    "torque_femur_exterior": 0.5108228421984925,
+    "torque_tibia_interior": 0.1750338315866571,
+    "torque_tibia_exterior": 0.18741009807605952,
+    "torque_femur_max": 0.5108228421984925,
+    "torque_tibia_max": 0.18741009807605952,
+    "fs_torque": 2.114235916608326,
+    "altura_libre_mm": 61.300000000000004,
+    "servos_vecinos_mm": 13.31162452624208,
+    "fallan": [
+      "L1 ≥ servo [m]"
+    ]
+  },
+  "fémur→cuerpo, rodilla→pie": {
+    "L1_min_mm": 49.99999999999999,
+    "L2_min_mm": 25.0,
+    "femur_extension_mm": [
+      30.0,
+      10.0
+    ],
+    "rodilla_extension_mm": [
+      10.0,
+      30.0
+    ],
+    "torque_femur_interior": 0.13721596690627866,
+    "torque_femur_exterior": 0.5002064883180187,
+    "torque_tibia_interior": 0.1750338315866571,
+    "torque_tibia_exterior": 0.18741009807605952,
+    "torque_femur_max": 0.5002064883180187,
+    "torque_tibia_max": 0.18741009807605952,
+    "fs_torque": 2.1591083387014427,
+    "altura_libre_mm": 61.300000000000004,
+    "servos_vecinos_mm": 13.31162452624208,
+    "fallan": [
+      "L1 ≥ servo [m]"
+    ]
+  },
+  "fémur→pie, rodilla→cuerpo": {
+    "L1_min_mm": 30.000000000000004,
+    "L2_min_mm": 65.0,
+    "femur_extension_mm": [
+      10.0,
+      30.0
+    ],
+    "rodilla_extension_mm": [
+      30.0,
+      10.0
+    ],
+    "torque_femur_interior": 0.14781376938521198,
+    "torque_femur_exterior": 0.5108228421984925,
+    "torque_tibia_interior": 0.1750338315866571,
+    "torque_tibia_exterior": 0.18741009807605952,
+    "torque_femur_max": 0.5108228421984925,
+    "torque_tibia_max": 0.18741009807605952,
+    "fs_torque": 2.114235916608326,
+    "altura_libre_mm": 61.300000000000004,
+    "servos_vecinos_mm": 13.31162452624208,
+    "fallan": [
+      "L2 ≥ 2 servos [m]"
+    ]
+  },
+  "fémur→pie, rodilla→pie": {
+    "L1_min_mm": 30.000000000000004,
+    "L2_min_mm": 45.0,
+    "femur_extension_mm": [
+      10.0,
+      30.0
+    ],
+    "rodilla_extension_mm": [
+      10.0,
+      30.0
+    ],
+    "torque_femur_interior": 0.13721596690627866,
+    "torque_femur_exterior": 0.5002064883180187,
+    "torque_tibia_interior": 0.1750338315866571,
+    "torque_tibia_exterior": 0.18741009807605952,
+    "torque_femur_max": 0.5002064883180187,
+    "torque_tibia_max": 0.18741009807605952,
+    "fs_torque": 2.1591083387014427,
+    "altura_libre_mm": 61.300000000000004,
+    "servos_vecinos_mm": 13.31162452624208,
+    "fallan": []
+  }
+}

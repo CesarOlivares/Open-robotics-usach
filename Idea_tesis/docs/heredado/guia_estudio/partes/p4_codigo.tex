@@ -1,0 +1,242 @@
+%======================================================== PARTE III: CÓDIGO
+\seccion{Parte III. La implementación, archivo por archivo}
+
+Esta parte recorre el código en el orden en que lo atraviesa un dato: primero
+cómo el nodo aprende la forma del robot, después la cinemática, la marcha, el
+nodo que lo junta todo, los mandos y, al final, el launch y los parámetros. Cada
+fragmento se carga del archivo real; el número a la izquierda es su línea.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{4.4cm}cY@{}}
+\toprule
+\textbf{Archivo} & \textbf{¿Usa ROS?} & \textbf{Qué hace} \\
+\midrule
+\texttt{kinematics.py} & no & FK e IK de una pata; lee largos y límites del URDF \\
+\texttt{robot\_model.py} & no & Las 6 patas: montaje, posición neutra, IK de las 6 \\
+\texttt{gait.py} & no & Marcha trípode: de una velocidad a la posición de cada pie \\
+\texttt{gait\_node.py} & sí & El nodo: arranque, temporizador, publicación \\
+\texttt{keyboard\_teleop.py} & sí & Teclado $\to$ \texttt{/hexapod/cmd\_vel} \\
+\texttt{joy\_to\_twist.py} & sí & Joystick $\to$ \texttt{/hexapod/cmd\_vel} \\
+\bottomrule
+\end{tabularx}
+\caption{Los módulos de \texttt{hexapod\_control}. Los tres primeros no importan
+\texttt{rclpy}: son matemática y se prueban sin ROS. Los otros tres son los nodos.}
+\end{table}
+
+\subsec{Del xacro al modelo: no repetir números}
+
+Los largos de la pata y la posición de cada coxa están escritos una sola vez, en
+\texttt{hexapod\_params.xacro}. El launch expande el xacro con el comando
+\texttt{xacro} y le entrega el URDF resultante a \texttt{gait\_node} como el
+parámetro \texttt{robot\_description}. \texttt{HexapodModel} lee ese texto como
+XML y saca de cada \texttt{<joint>} lo que necesita:
+
+\codigo{hexapod_control/hexapod_control/robot_model.py}{65}{74}
+
+La línea 70 busca la articulación \texttt{lf\_coxa\_joint} (y las demás); la 71
+toma su posición $(c_x, c_y)$ en el cuerpo, y la 72, el giro $\varphi$ del
+atributo \texttt{rpy}. \texttt{leg\_geometry\_from\_urdf} hace lo mismo con los
+largos: $L_1$ es la $x$ del origen de \texttt{femur\_joint}, $L_2$ la de
+\texttt{tibia\_joint} y $L_3$ la de \texttt{foot\_joint}. Así, si el estudio de
+dimensiones cambia un largo en el xacro, la marcha lo usa sin tocar el Python.
+
+\subsec{\texttt{kinematics.py}: las ecuaciones hechas código}
+
+La FK es la ecuación~\eqref{eq:fk} escrita casi igual:
+
+\codigo{hexapod_control/hexapod_control/kinematics.py}{75}{78}
+
+La IK sigue los cuatro pasos de la Parte I. La tabla~\ref{tab:ik} conecta cada
+línea con su ecuación:
+
+\codigo{hexapod_control/hexapod_control/kinematics.py}{92}{107}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{1.6cm}Y@{}}
+\toprule
+\textbf{Línea} & \textbf{Ecuación} \\
+\midrule
+93 & $\theta_1 = \operatorname{atan2}(y, x)$ \\
+94 & $\rho = \sqrt{x^2 + y^2} - L_1$ (\texttt{math.hypot} es la raíz) \\
+95 & $D^2 = \rho^2 + z^2$ (se guarda al cuadrado: la ley de cosenos usa $D^2$) \\
+98 & $\cos\theta_3 = (D^2 - L_2^2 - L_3^2)/(2L_2L_3)$, ecuación~\eqref{eq:ik3} \\
+99–104 & Si $|\cos\theta_3| > 1$ no hay triángulo: \texttt{UnreachableError} \\
+105 & Recorta errores de redondeo (un $1{,}0000000001$ haría fallar \texttt{acos}) \\
+106 & $\theta_3 = -\arccos(\cos\theta_3)$: rodilla hacia arriba \\
+107 & $\theta_2$, ecuación~\eqref{eq:ik2} \\
+\bottomrule
+\end{tabularx}
+\caption{Cada línea de \texttt{ik} y su término. Las líneas 109–115 (no
+mostradas) revisan que los tres ángulos estén dentro de los límites del URDF.}
+\label{tab:ik}
+\end{table}
+
+\texttt{robot\_model.py} junta las seis IK. Para cada pata, pasa el pie del marco
+del cuerpo al de la pata (ecuación~\eqref{eq:marco}, \texttt{body\_to\_leg}) y
+llama a \texttt{ik}. Los tres ángulos de cada pata se van agregando a una sola
+lista de 18, en el mismo orden que espera \texttt{legs\_controller}:
+
+\codigo{hexapod_control/hexapod_control/robot_model.py}{91}{96}
+
+\subsec{\texttt{gait.py}: de la velocidad a los pies}
+
+\subsub{El vector de paso y el límite}
+
+\texttt{step\_vector} es la ecuación~\eqref{eq:delta}. El producto cruz
+$\hat z \times \vec p_0 = (-p_{0y}, p_{0x})$ aparece como \texttt{- wz * p0[1]} en
+$x$ y \texttt{+ wz * p0[0]} en $y$:
+
+\codigo{hexapod_control/hexapod_control/gait.py}{68}{83}
+
+\texttt{limit\_command} calcula $|\Delta|$ para las seis patas, se queda con el
+peor (línea 81) y, si pasa de \texttt{max\_step}, multiplica velocidad y giro por
+el mismo factor $k < 1$ (línea 82).
+
+\subsub{\texttt{update}: un paso de tiempo}
+
+\texttt{update} es lo que \texttt{gait\_node} llama cada 20~ms. Recibe cuánto
+tiempo pasó (\texttt{dt}) y la velocidad pedida, y devuelve dónde debe estar
+cada pie ahora:
+
+\codigo{hexapod_control/hexapod_control/gait.py}{142}{162}
+
+\begin{enumerate}
+  \item \textbf{Líneas 143–144.} Limita y suaviza el comando (\texttt{limit\_command} y la rampa).
+  \item \textbf{Líneas 145–146.} Si no hay velocidad y todos los pies están en casa, no hace nada: el robot quieto devuelve siempre los mismos pies.
+  \item \textbf{Líneas 148–149.} Recuerda qué patas estaban apoyadas y avanza la fase global en $\Delta t / T$.
+  \item \textbf{Líneas 151–161.} Para cada pata, compara antes y después y elige una de cuatro acciones: aterrizar (pasó de vuelo a apoyo), seguir apoyada, despegar (pasó de apoyo a vuelo) o seguir volando.
+\end{enumerate}
+
+El apoyo no usa la fórmula cerrada~\eqref{eq:apoyo}, sino un paso incremental:
+mueve el pie al revés de cómo se mueve el cuerpo durante \texttt{t} segundos.
+
+\codigo{hexapod_control/hexapod_control/gait.py}{117}{121}
+
+\begin{destacado}[title={Por qué incremental y no con la fórmula cerrada.}]
+La fórmula~\eqref{eq:apoyo} supone velocidad constante durante todo el paso. Si
+cambias de 0,04 a 0,08~m/s a mitad de un apoyo, la fórmula pondría el pie en otro
+lugar de golpe, y un pie apoyado que salta arrastra el robot. Con el paso
+incremental, el pie sigue desde donde está y solo cambia su rapidez. Con
+velocidad constante, las dos formas dan el mismo resultado (lo prueba
+\texttt{test\_gait.py}).
+\end{destacado}
+
+El vuelo sí usa la fórmula: recta desde donde despegó hasta el destino
+$\vec p_0 + \Delta/2$, más el arco de altura $h$ (ecuación~\eqref{eq:vuelo}):
+
+\codigo{hexapod_control/hexapod_control/gait.py}{191}{198}
+
+\subsec{\texttt{gait\_node.py}: el nodo que lo junta todo}
+
+\subsub{El constructor: parámetros y modelo}
+
+Cada \texttt{declare\_parameter} crea un parámetro de ROS con un valor por
+defecto. Si el launch le pasa \texttt{gait.yaml}, los valores del YAML reemplazan
+a los de aquí:
+
+\codigo{hexapod_control/hexapod_control/gait_node.py}{77}{90}
+
+Después (líneas 96–107, no mostradas) calcula una sola vez las posturas recogida
+y de pie, en pies y en ángulos, y crea el objeto \texttt{TripodGait}. Al final,
+las líneas 113–116 que vimos en la Parte 0 crean el publicador, las dos
+suscripciones y el temporizador.
+
+\subsub{\texttt{step}: lo que corre cada 20 ms}
+
+\codigo{hexapod_control/hexapod_control/gait_node.py}{170}{187}
+
+Es la máquina de estados de la figura~\ref{fig:step}, escrita con
+\texttt{if}/\texttt{elif}/\texttt{else} sobre el tiempo. No guarda en qué fase
+está: la recalcula cada vez a partir de \texttt{t}. Las tres ramas calculan
+\texttt{angles} de distinta forma, y la línea 187 lo publica siempre. Esa línea
+es la que se ejecuta 50 veces por segundo y mueve el robot.
+
+\subsub{\texttt{walk} y \texttt{current\_cmd}: la marcha y el freno}
+
+\codigo{hexapod_control/hexapod_control/gait_node.py}{138}{158}
+
+\begin{itemize}
+  \item \textbf{Líneas 140–142.} Si el último Twist tiene más de 0,5~s, devuelve velocidad cero. Este es el freno de seguridad.
+  \item \textbf{Línea 147.} Calcula \texttt{dt} con el reloj real del nodo (simulado, con \texttt{use\_sim\_time}). Lo acota a 0,1~s: si el sistema se atrasa, la marcha no da un salto enorme.
+  \item \textbf{Línea 150.} Una llamada a \texttt{gait.py}: velocidad $\to$ 6 pies.
+  \item \textbf{Línea 152.} Una llamada a \texttt{robot\_model.py}: 6 pies $\to$ 18 ángulos.
+  \item \textbf{Líneas 153–157.} Si la IK falla, mantiene los ángulos anteriores y avisa en el log (como máximo una vez por segundo).
+\end{itemize}
+
+\subsec{Los que mandan: teclado y joystick}
+
+\texttt{keyboard\_teleop} ya apareció en la Parte 0. Con el joystick, la cadena
+tiene un paso más. La ESP32 lee los dos ejes, los normaliza a $[-1, 1]$ y los
+publica a 20~Hz como \texttt{sensor\_msgs/Joy} en \texttt{/hexapod/joystick}.
+\texttt{joy\_to\_twist} los convierte en un Twist dentro de su callback:
+
+\codigo{hexapod_control/hexapod_control/joy_to_twist.py}{106}{117}
+
+A diferencia de \texttt{keyboard\_teleop}, este nodo no tiene temporizador:
+publica dentro del callback, un Twist por cada mensaje del joystick. No le hace
+falta repetir, porque la ESP32 ya publica a ritmo fijo. Si la placa se
+desconecta, dejan de llegar mensajes, \texttt{joy\_to\_twist} deja de publicar y
+\texttt{gait\_node} frena por \texttt{cmd\_timeout}.
+
+La conversión de cada eje tiene una zona muerta (bajo 8~\% de la palanca se toma
+cero, porque un potenciómetro en reposo nunca marca cero exacto) y una curva
+\emph{expo}, $y = (1-e)\,x + e\,x^3$, que da más precisión cerca del centro
+(figura~\ref{fig:joy}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{fig_joystick.png}
+\caption{Palanca $\to$ fracción de la velocidad máxima, calculado con
+\texttt{shape\_axis} de \texttt{joy\_to\_twist.py}. Con expo, la palanca a la mitad pide un 28~\% de la velocidad máxima
+(sin expo serían 46~\%).}
+\label{fig:joy}
+\end{figure}
+
+\subsec{El launch: quién arranca a \texttt{gait\_node}}
+
+En \texttt{gazebo\_launch.py}, \texttt{gait\_node} se declara como cualquier
+nodo. Recibe dos fuentes de parámetros: el archivo \texttt{gait.yaml} y un
+diccionario con el URDF y \texttt{use\_sim\_time}:
+
+\codigo{hexapod_bringup/launch/gazebo_launch.py}{120}{126}
+
+El orden de arranque de la figura~\ref{fig:launch} son estas tres líneas
+dobles. Cada \texttt{OnProcessExit} dice: «cuando termine este proceso, lanza este
+otro».
+
+\codigo{hexapod_bringup/launch/gazebo_launch.py}{149}{155}
+
+\subsec{Los parámetros: \texttt{gait.yaml}}
+
+Todo lo que se puede ajustar sin tocar código está en el archivo
+\texttt{gait.yaml} del paquete \texttt{hexapod\_bringup} (carpeta \texttt{config}):
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{3.0cm}ccY@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} & \textbf{Unidad} & \textbf{Qué controla} \\
+\midrule
+\texttt{rate} & 50 & Hz & Frecuencia del temporizador y de la publicación \\
+\texttt{stand\_radial} & 0,060 & m & Pie de pie: distancia horizontal desde el eje del fémur \\
+\texttt{stand\_height} & 0,100 & m & Pie de pie: cuánto baja respecto del eje de la coxa \\
+\texttt{tuck\_radial} & 0,080 & m & Lo mismo, con las patas recogidas \\
+\texttt{tuck\_height} & 0,030 & m & Lo mismo, con las patas recogidas \\
+\texttt{tuck\_time} & 1,0 & s & Duración de la fase recoger \\
+\texttt{stand\_time} & 2,5 & s & Duración de la fase parar \\
+\texttt{period} & 1,0 & s & $T$, un ciclo de marcha \\
+\texttt{duty} & 0,6 & — & $\beta$, fracción del ciclo en apoyo \\
+\texttt{step\_height} & 0,03 & m & $h$, altura del arco de vuelo \\
+\texttt{max\_step} & 0,06 & m & $|\Delta|$ máximo; fija $v_\text{máx} = 0{,}10$~m/s \\
+\texttt{max\_accel} & 0,4 & m/s$^2$ & Rampa de la velocidad lineal \\
+\texttt{max\_alpha} & 2,0 & rad/s$^2$ & Rampa del giro \\
+\texttt{cmd\_timeout} & 0,5 & s & Sin Twist por este tiempo, se detiene \\
+\bottomrule
+\end{tabularx}
+\caption{Parámetros de \texttt{gait\_node}. Se pueden cambiar en el YAML y
+relanzar. Como \texttt{instalar.sh} compila con \texttt{colcon build
+--symlink-install}, el YAML instalado es un enlace al de \texttt{src/} y no hace
+falta recompilar.}
+\end{table}

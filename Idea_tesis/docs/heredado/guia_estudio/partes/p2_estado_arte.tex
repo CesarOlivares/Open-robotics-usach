@@ -1,0 +1,328 @@
+%======================================================== PARTE I: ESTADO DEL ARTE
+\seccion{Parte I. Estado del arte: la matemática de caminar}
+
+Para que el robot avance, cada pie tiene que seguir una trayectoria precisa:
+apoyado en el suelo, se mueve hacia atrás respecto del cuerpo y lo empuja; en el
+aire, vuelve adelante por un arco. El problema es que no se manda la posición
+del pie, sino el ángulo de tres servos. Esta parte arma, de a una pieza, la
+matemática que traduce «quiero el pie aquí» en «pon los servos en estos ángulos»,
+y la que decide dónde debe estar cada pie en cada instante.
+
+\subsec{Una pata: coxa, fémur y tibia}
+
+Cada pata tiene tres articulaciones en serie, como una pierna de insecto
+(figura~\ref{fig:pata3d}). Son tres grados de libertad (GDL), los justos para
+poner la punta del pie en cualquier punto $(x,y,z)$ de su zona de alcance:
+
+\begin{itemize}
+  \item \textbf{Coxa} ($\theta_1$): gira en torno al eje vertical. Lleva la pata adelante o atrás, visto desde arriba.
+  \item \textbf{Fémur} ($\theta_2$): gira en torno a un eje horizontal. Sube o baja el muslo.
+  \item \textbf{Tibia} ($\theta_3$): la rodilla. Dobla la parte final hacia abajo.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{render_side_pie.png}\hfill
+\includegraphics[width=0.48\linewidth]{render_top_pie.png}
+\caption{El modelo de pie en RViz, de lado y desde arriba. Los largos salen del
+estudio de dimensiones (E8): coxa $L_1 = 45$~mm, fémur $L_2 = 60$~mm, tibia
+$L_3 = 115$~mm, y el eje de cada coxa a $R = 80$~mm del centro del cuerpo.}
+\label{fig:pata3d}
+\end{figure}
+
+Cada articulación es un servo MG996R, que gira como máximo $180^\circ$. Por eso
+el URDF le pone límites a cada ángulo (\texttt{hexapod\_params.xacro}): coxa
+$\pm 45^\circ$, fémur $\pm 90^\circ$ y tibia entre $-2{,}5$ y $0{,}6$~rad. Una
+posición del pie que exija salir de esos rangos se considera inalcanzable.
+
+\subsec{Marcos de referencia: dónde está cada cosa}
+
+Un \emph{marco de referencia} es un origen con tres ejes. El proyecto usa tres
+niveles, con la convención de ROS (\href{https://www.ros.org/reps/rep-0103.html}{REP-103}):
+$x$ adelante, $y$ a la izquierda, $z$ arriba, distancias en metros y ángulos en radianes.
+
+\begin{itemize}
+  \item \texttt{odom}: fijo en el mundo, donde nació el robot. Gazebo publica dónde está el cuerpo respecto de él.
+  \item \texttt{base\_link}: el centro del cuerpo. Se mueve con el robot. La marcha calcula todo aquí.
+  \item El marco de cada coxa: origen en el eje de la coxa, $x$ apuntando hacia afuera del cuerpo. La cinemática de una pata se calcula aquí, porque así las seis patas usan la misma fórmula.
+\end{itemize}
+
+Las seis coxas están en los vértices de un hexágono regular, a los ángulos de
+montaje $\varphi = \pm 30^\circ, \pm 90^\circ, \pm 150^\circ$
+(figura~\ref{fig:superior}). Pasar un punto $p$ del marco del cuerpo al marco de
+una pata es trasladar al eje de la coxa $(c_x, c_y)$ y girar en $-\varphi$:
+\begin{equation}
+\begin{aligned}
+x_\text{pata} &= \cos\varphi\,(p_x - c_x) + \sin\varphi\,(p_y - c_y)\\
+y_\text{pata} &= -\sin\varphi\,(p_x - c_x) + \cos\varphi\,(p_y - c_y)\\
+z_\text{pata} &= p_z
+\end{aligned}
+\label{eq:marco}
+\end{equation}
+donde $(c_x, c_y) = (R\cos\varphi, R\sin\varphi)$. Es la rotación 2D de toda la
+vida, aplicada solo al plano $xy$ porque las coxas giran en torno al eje vertical.
+En el código es \texttt{LegMount.body\_to\_leg}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\linewidth]{fig_vista_superior.png}
+\caption{Las seis patas en la postura de pie, calculadas con \texttt{robot\_model.py}.
+Los grados grises son el ángulo de montaje $\varphi$ de cada coxa. Las líneas
+punteadas son los dos triángulos de apoyo de la marcha trípode: mientras un grupo
+está en el aire, el otro sostiene el robot sobre su triángulo, y el centro del
+cuerpo (la cruz) queda dentro de los dos.}
+\label{fig:superior}
+\end{figure}
+
+\subsec{Cinemática directa (FK): de los ángulos al pie}
+
+La \emph{cinemática directa} responde: si los servos están en
+$(\theta_1, \theta_2, \theta_3)$, ¿dónde queda el pie? Se resuelve en dos pasos.
+Primero, en el plano vertical de la pata (figura~\ref{fig:fkik}, izquierda), el
+pie queda a una distancia horizontal $r$ del eje de la coxa y a una altura $z$:
+\begin{equation}
+r = L_1 + L_2\cos\theta_2 + L_3\cos(\theta_2 + \theta_3), \qquad
+z = L_2\sin\theta_2 + L_3\sin(\theta_2 + \theta_3)
+\label{eq:fk}
+\end{equation}
+donde $\theta_3$ se mide respecto del fémur, por eso la tibia apunta en la
+dirección $\theta_2 + \theta_3$. Después, la coxa gira ese plano en $\theta_1$:
+\begin{equation}
+x = r\cos\theta_1, \qquad y = r\sin\theta_1 .
+\end{equation}
+Con los tres ángulos en cero la pata queda recta y horizontal, y el pie está en
+$(L_1 + L_2 + L_3,\,0,\,0) = (220,\,0,\,0)$~mm. La convención de signos es: $\theta_2
+> 0$ sube el fémur y $\theta_3 < 0$ dobla la rodilla hacia abajo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_pata_fk_ik.png}
+\caption{La pata \texttt{lf} en la postura de pie, calculada con
+\texttt{kinematics.py}. Izquierda: con $\theta_2 = 14{,}5^\circ$ y
+$\theta_3 = -103{,}5^\circ$ el pie queda 105~mm afuera y 100~mm abajo del eje de
+la coxa. Derecha: la IK ve el fémur, la tibia y la recta $D$ (verde) como un
+triángulo del que se conocen los tres lados.}
+\label{fig:fkik}
+\end{figure}
+
+\subsec{Cinemática inversa (IK): del pie a los ángulos}
+
+La \emph{cinemática inversa} es la pregunta al revés, y es la que necesita la
+marcha: quiero el pie en $(x, y, z)$, ¿qué ángulos pongo? Se resuelve con
+geometría en cuatro pasos (figura~\ref{fig:fkik}, derecha).
+
+\begin{enumerate}
+  \item \textbf{Coxa.} Mirando desde arriba, la pata tiene que apuntar al pie:
+  $\theta_1 = \operatorname{atan2}(y, x)$.
+  \item \textbf{Reducir a un plano.} Se resta el largo de la coxa para medir
+  desde el eje del fémur: $\rho = \sqrt{x^2 + y^2} - L_1$. Ahora el problema es
+  plano: un fémur y una tibia que deben unir el eje del fémur con un punto a
+  $\rho$ de distancia horizontal y $z$ de altura. Esa distancia es
+  $D = \sqrt{\rho^2 + z^2}$.
+  \item \textbf{Rodilla, con la ley de cosenos.} Fémur, tibia y $D$ forman un
+  triángulo de lados conocidos. La
+  \href{https://en.wikipedia.org/wiki/Law_of_cosines}{ley de cosenos} da el ángulo
+  de la rodilla:
+  \begin{equation}
+  \cos\theta_3 = \frac{D^2 - L_2^2 - L_3^2}{2 L_2 L_3}, \qquad \theta_3 = -\arccos(\cos\theta_3)
+  \label{eq:ik3}
+  \end{equation}
+  El signo menos elige la solución con la rodilla hacia arriba (hay dos: rodilla
+  arriba o abajo, y en un hexápodo se usa la de arriba).
+  \item \textbf{Fémur.} El ángulo hacia el pie, menos el ángulo que agrega la
+  tibia doblada:
+  \begin{equation}
+  \theta_2 = \operatorname{atan2}(z, \rho) - \operatorname{atan2}\big(L_3\sin\theta_3,\; L_2 + L_3\cos\theta_3\big)
+  \label{eq:ik2}
+  \end{equation}
+\end{enumerate}
+
+\begin{destacado}[title={Ejemplo con números: la postura de pie.}]
+El pie de pie está a 60~mm del eje del fémur y 100~mm bajo la coxa:
+$(x, y, z) = (105,\,0,\,-100)$~mm en el marco de la pata.
+\begin{itemize}
+  \item $\theta_1 = \operatorname{atan2}(0, 105) = 0$.
+  \item $\rho = 105 - 45 = 60$~mm, $D^2 = 60^2 + 100^2 = 13\,600$~mm$^2$ ($D = 116{,}6$~mm).
+  \item $\cos\theta_3 = (13\,600 - 3\,600 - 13\,225)/(2\cdot 60\cdot 115) = -0{,}234$, así que $\theta_3 = -1{,}807$~rad $= -103{,}5^\circ$.
+  \item $\theta_2 = \operatorname{atan2}(-100, 60) - \operatorname{atan2}(-111{,}8,\ 33{,}1) = -1{,}030 + 1{,}283 = 0{,}252$~rad $= 14{,}5^\circ$.
+\end{itemize}
+Son exactamente los ángulos que publica \texttt{gait\_node} en reposo:
+\texttt{[0, 0.252, -1.807]} en cada pata (medido en la simulación, ver la
+demostración D4).
+\end{destacado}
+
+Si el pie está más lejos que $L_2 + L_3 = 175$~mm o más cerca que
+$|L_2 - L_3| = 55$~mm del eje del fémur, no existe el triángulo: $|\cos\theta_3| > 1$
+y el código lanza \texttt{UnreachableError}. Lo mismo si algún ángulo sale de sus
+límites. La marcha está diseñada para no pedir nunca esos puntos.
+
+\subsec{Estabilidad: por qué tres patas en el suelo}
+
+Un robot con patas no se cae mientras la proyección de su centro de masa quede
+dentro del \emph{polígono de apoyo}, la figura que forman los pies que tocan el
+suelo. Con tres pies, el polígono es un triángulo; con dos, una línea, y el robot
+se cae hacia un lado. Por eso los hexápodos caminan en grupos: mientras unas
+patas viajan por el aire, las otras forman un polígono que contiene al centro
+de masa. A esto se le llama \emph{estabilidad estática}: el robot se sostiene
+aunque se congele en cualquier instante de la marcha.
+
+Las marchas más usadas se distinguen por cuántas patas levantan a la vez
+(\href{https://en.wikipedia.org/wiki/Hexapod_(robotics)}{Hexapod (robotics)};
+\href{https://en.wikipedia.org/wiki/Support_polygon}{Support polygon}). Se
+describen con el \emph{factor de apoyo} $\beta$, la fracción del ciclo que cada
+pata pasa en el suelo. Si en cada momento vuelan $k$ de las 6 patas y todas
+vuelan el mismo tiempo, cada una pasa en el aire $k/6$ del ciclo, así que
+$\beta = 1 - k/6$:
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}lccY@{}}
+\toprule
+\textbf{Marcha} & \textbf{Patas en el aire ($k$)} & \textbf{$\beta = 1 - k/6$} & \textbf{Uso} \\
+\midrule
+Onda (\emph{wave}) & 1 & 5/6 & La más estable y la más lenta. Terreno difícil. \\
+Ondulante (\emph{ripple}) & 2 & 2/3 & Intermedia. \\
+Trípode & 3 & 1/2 & La más rápida con estabilidad estática. Terreno plano. \\
+\bottomrule
+\end{tabularx}
+\caption{Las tres marchas clásicas de un hexápodo. El proyecto usa la trípode
+con $\beta = 0{,}6$, algo más que 1/2, por lo que se explica más abajo.}
+\end{table}
+
+En la \textbf{marcha trípode}, las patas forman dos grupos que se alternan:
+\begin{itemize}
+  \item Grupo A: \texttt{lf}, \texttt{rm}, \texttt{lr} (izquierda adelante, derecha medio, izquierda atrás).
+  \item Grupo B: \texttt{rf}, \texttt{lm}, \texttt{rr}.
+\end{itemize}
+Cada grupo es un triángulo que rodea el centro del cuerpo
+(figura~\ref{fig:superior}). Mientras A empuja apoyado, B vuela, y al revés.
+
+\subsec{La marcha en ecuaciones}
+
+\subsub{Fase y ciclo}
+
+Cada pata tiene una \emph{fase} $\phi \in [0, 1)$, que dice en qué parte del
+ciclo va. La fase avanza $\Delta t / T$ en cada paso de tiempo, donde $T$ es la
+duración del ciclo completo ($T = 1$~s). El grupo B lleva la fase del grupo A
+desfasada en 0,5: medio ciclo atrás. Con el factor de apoyo $\beta = 0{,}6$:
+\begin{itemize}
+  \item si $\phi < \beta$, la pata está \textbf{en apoyo} (60~\% del ciclo);
+  \item si $\phi \ge \beta$, la pata está \textbf{en vuelo} (40~\% del ciclo).
+\end{itemize}
+Como $\beta > 0{,}5$, en cada cambio de grupo hay un instante (10~\% del ciclo)
+en que las seis patas están apoyadas, las franjas verdes de la
+figura~\ref{fig:marcha}. Según el comentario de \texttt{gait.yaml}, con
+$\beta = 0{,}5$ los servos simulados no alcanzaban a apoyar un grupo antes de que
+despegara el otro, y el cuerpo caía 5~mm en cada cambio.
+
+\subsub{El vector de paso}
+
+Si el cuerpo avanza a velocidad $\vec v = (v_x, v_y)$ y gira a $\omega$ (rad/s),
+un pie apoyado tiene que moverse respecto del cuerpo exactamente al revés, para
+quedarse quieto respecto del suelo. Durante todo el apoyo (que dura $\beta T$) el
+pie recorre el \emph{vector de paso}:
+\begin{equation}
+\Delta = \beta T\,\big(\vec v + \omega\,\hat z \times \vec p_0\big)
+\label{eq:delta}
+\end{equation}
+donde $\vec p_0$ es la posición neutra del pie. El término
+$\hat z \times \vec p_0 = (-p_{0y},\, p_{0x})$ es la velocidad que tendría ese
+punto si el cuerpo solo girara: es perpendicular al radio, como la de cualquier
+punto de una rueda. Por eso, al girar, los pies de adelante se mueven de lado y
+los del costado se mueven hacia adelante o hacia atrás.
+
+\subsub{Apoyo y vuelo}
+
+Con velocidad constante, la posición del pie en el marco del cuerpo es:
+\begin{align}
+\text{apoyo } (\phi < \beta):&\quad \vec p = \vec p_0 + \left(\tfrac12 - \tfrac{\phi}{\beta}\right)\Delta \label{eq:apoyo}\\
+\text{vuelo } (\phi \ge \beta):&\quad \vec p = \vec p_0 + \left(u - \tfrac12\right)\Delta + h\sin(\pi u)\,\hat z,
+\qquad u = \frac{\phi - \beta}{1 - \beta} \label{eq:vuelo}
+\end{align}
+En el apoyo, el pie parte en $\vec p_0 + \Delta/2$ (adelante) y llega a
+$\vec p_0 - \Delta/2$ (atrás). En el vuelo, $u$ va de 0 a 1: el pie vuelve en
+línea recta de atrás hacia adelante y, al mismo tiempo, sube por un medio seno de
+altura $h = 30$~mm. El seno vale cero al despegar y al aterrizar, así que el pie
+deja y toca el suelo sin golpe vertical (figura~\ref{fig:marcha}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_marcha.png}
+\caption{La marcha trípode calculada con la clase real \texttt{TripodGait} a
+0,08~m/s. Arriba: qué patas están apoyadas. Al medio: el pie \texttt{lf} retrocede
+en línea recta mientras apoya y vuelve adelante por el aire. El primer apoyo es
+más largo (llega a $-41$~mm en vez de $-24$) porque el pie parte desde su
+posición neutra y no desde $+\Delta/2$; desde el segundo ciclo la marcha es
+simétrica. Abajo: el ciclo estable visto de lado, una «D» acostada.}
+\label{fig:marcha}
+\end{figure}
+
+\subsub{Velocidad máxima}
+
+El pie no puede recorrer más que lo que alcanza la pata. El proyecto limita el
+paso a $|\Delta| \le 6$~cm (\texttt{max\_step}). Despejando la
+ecuación~\eqref{eq:delta} sin giro:
+\begin{equation}
+v_\text{máx} = \frac{|\Delta|_\text{máx}}{\beta T} = \frac{0{,}06}{0{,}6 \cdot 1} = 0{,}10~\text{m/s}.
+\end{equation}
+Si alguien pide más, \texttt{limit\_command} escala la velocidad y el giro juntos
+(para no cambiar la dirección) hasta que el paso de la pata más exigida mida 6~cm.
+
+\subsec{Movimientos suaves}
+
+Un servo al que se le pide un ángulo lejano va hacia él a su velocidad máxima y
+frena de golpe al llegar. En el robot, eso es un tirón. El proyecto evita los
+saltos de dos formas.
+
+\textbf{Al pararse}, \texttt{gait\_node} no manda la postura final de una vez:
+interpola entre la postura inicial y la final con un avance
+\begin{equation}
+s(t) = \frac{1 - \cos(\pi t)}{2}, \qquad t \in [0, 1],
+\end{equation}
+donde $t$ es la fracción del tiempo de la fase que ya pasó. Su derivada,
+$\frac{\pi}{2}\sin(\pi t)$, vale cero al principio y al final: el movimiento
+parte y termina con velocidad cero (figura~\ref{fig:suave}).
+
+\textbf{Al caminar}, la velocidad pedida no se aplica de golpe. Una
+\emph{rampa} limita cuánto puede cambiar en cada paso de tiempo: 0,4~m/s$^2$ en
+lo lineal (\texttt{max\_accel}) y 2~rad/s$^2$ en el giro (\texttt{max\_alpha}). Con
+la rampa, pasar de 0 a 0,08~m/s toma 0,2~s aunque la tecla salte de una vez.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_perfil_suave.png}
+\caption{El perfil coseno (azul) contra una interpolación lineal (gris). Ambos
+llegan al mismo lugar en el mismo tiempo, pero el lineal arranca y frena con un
+salto de velocidad.}
+\label{fig:suave}
+\end{figure}
+
+\subsec{Cómo ROS 2 mueve una articulación}
+
+El último eslabón es pasar de «este ángulo» a «la articulación se mueve».
+ros2\_control separa esa tarea en tres capas
+(\href{https://control.ros.org/jazzy/index.html}{documentación de ros2\_control}):
+
+\begin{itemize}
+  \item \textbf{Controlador} (\texttt{legs\_controller}, de tipo
+  \href{https://control.ros.org/jazzy/doc/ros2_controllers/position_controllers/doc/userdoc.html}{JointGroupPositionController}):
+  se suscribe a \texttt{/legs\_controller/commands} y copia los 18 ángulos
+  recibidos a las 18 interfaces de comando \texttt{position}. No calcula nada.
+  \item \textbf{controller\_manager}: corre los controladores a 100~Hz
+  (\texttt{update\_rate}). En cada vuelta lee los estados de las articulaciones,
+  ejecuta los controladores y escribe los comandos.
+  \item \textbf{Hardware}: en la simulación es el plugin
+  \href{https://control.ros.org/jazzy/doc/gz_ros2_control/doc/index.html}{gz\_ros2\_control},
+  que lee y escribe las articulaciones de Gazebo. En el robot real sería un
+  driver para las PCA9685, y el controlador quedaría igual.
+\end{itemize}
+
+En modo posición, según el comentario de \texttt{controllers.yaml}, el plugin
+mueve cada articulación con una velocidad proporcional al error,
+$v = -K\,(q - q_\text{objetivo})\cdot\text{update\_rate}$, limitada por el torque
+(1,08~N·m) y la velocidad (7,48~rad/s) del MG996R declarados en el URDF. Con la
+ganancia configurada, \texttt{position\_proportional\_gain: 0.1}, la articulación
+se atrasa respecto del comando. En la medición del 30 de noviembre, el robot
+pidió 0,080~m/s y avanzó a 0,073~m/s (8,9~\% bajo lo pedido). El comentario del
+mismo archivo propone $K = 0{,}5$ para parecerse más a un servo real, pero el
+valor activo es 0,1; la guía describe el sistema tal como está configurado.

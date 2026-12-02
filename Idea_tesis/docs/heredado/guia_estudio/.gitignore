@@ -1,0 +1,6 @@
+# Auxiliares de XeLaTeX y caché de minted
+*.aux
+*.log
+*.out
+*.toc
+_minted/

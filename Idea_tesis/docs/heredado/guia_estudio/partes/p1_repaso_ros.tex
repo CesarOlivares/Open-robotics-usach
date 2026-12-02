@@ -1,0 +1,261 @@
+%======================================================== PARTE 0: REPASO ROS 2
+\seccion{Parte 0. Repaso de ROS\,2, del concepto al código}
+
+Ya conoces el patrón publicador–suscriptor por MQTT: un cliente publica en un
+tema y los que se suscribieron a ese tema reciben el mensaje. ROS\,2 usa la misma
+idea, pero cambian tres cosas que se notan al programar: no hay un broker en el
+medio, cada mensaje tiene un tipo fijo y el código no corre en un
+\texttt{while True} escrito por uno, sino en callbacks que llama ROS. Esta parte
+repasa esas diferencias con ejemplos del propio hexápodo.
+
+\subsec{De MQTT a ROS 2}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{3.2cm}YY@{}}
+\toprule
+ & \textbf{MQTT} & \textbf{ROS\,2} \\
+\midrule
+Quién conecta & Un \emph{broker} (por ejemplo, Mosquitto). Todos le hablan a él. & Nadie en el medio. Cada nodo se anuncia en la red y los nodos se encuentran solos (\emph{discovery} de DDS). \\
+Nombre del canal & Tema (\texttt{casa/living/temp}) & Topic (\texttt{/hexapod/cmd\_vel}) \\
+Contenido & Bytes: el formato lo acuerdan los programas & Un \textbf{tipo de mensaje} fijo (\texttt{geometry\_msgs/Twist}). Si el tipo no coincide, no se conectan. \\
+Calidad de entrega & QoS 0, 1 o 2 & Perfil QoS: \emph{reliable} o \emph{best effort}, historial, durabilidad \\
+Quién publica & Un cliente & Un \textbf{nodo} (un programa con nombre dentro del grafo de ROS) \\
+Bucle del programa & Lo escribe uno (\texttt{loop\_forever}, \texttt{while True}) & Lo da ROS: \texttt{rclpy.spin(nodo)} \\
+\bottomrule
+\end{tabularx}
+\caption{Lo que ya sabes de MQTT y su equivalente en ROS\,2.}
+\label{tab:mqtt}
+\end{table}
+
+DDS (\emph{Data Distribution Service}) es el estándar de comunicación que usa
+ROS\,2 por debajo. Cuando arranca un nodo, se anuncia a los demás nodos de la
+misma red y del mismo \emph{dominio} (la variable \texttt{ROS\_DOMAIN\_ID}). Si
+un publicador y un suscriptor declaran el \textbf{mismo nombre de topic}, el
+\textbf{mismo tipo} y perfiles QoS compatibles, DDS los conecta directamente
+(\href{https://docs.ros.org/en/jazzy/Concepts/Basic/About-Discovery.html}{Discovery, docs.ros.org}).
+Eso responde a «¿por qué uno se puede conectar a un topic?»: el topic no es un
+lugar que exista antes; es un nombre que dos nodos acuerdan usar. Si nadie
+publica en \texttt{/hexapod/cmd\_vel}, el topic existe igual, solo que vacío.
+
+\subsec{Paquete, nodo, ejecutable y topic: cuatro cosas distintas}
+
+La confusión más común es mezclar el archivo \texttt{.py} con el nodo y el nodo
+con el topic. La tabla~\ref{tab:cuatro} los separa con un ejemplo del proyecto
+para cada uno.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{2.3cm}Yp{4.4cm}@{}}
+\toprule
+\textbf{Cosa} & \textbf{Qué es} & \textbf{Ejemplo en el hexápodo} \\
+\midrule
+Paquete & Una carpeta con \texttt{package.xml}, que \texttt{colcon build} sabe compilar e instalar. Agrupa código, configuración y launch. & \texttt{hexapod\_control} \\
+Módulo (\texttt{.py}) & Un archivo de Python con funciones y clases. Por sí solo no es nada para ROS. & \texttt{gait.py} (no usa ROS), \texttt{gait\_node.py} \\
+Ejecutable & Un nombre que \texttt{ros2 run} sabe lanzar. \texttt{setup.py} lo apunta a una función \texttt{main} de un módulo. & \texttt{gait\_node} $\to$ \texttt{gait\_node.py:main} \\
+Nodo & El objeto vivo que crea ese \texttt{main}: tiene nombre en el grafo, publicadores, suscriptores y temporizadores. & \texttt{/gait\_node} \\
+Topic & Un canal con nombre y tipo, por donde viajan los mensajes entre nodos. & \texttt{/hexapod/cmd\_vel} (Twist) \\
+Mensaje & Una estructura de datos con tipo, definida en un paquete de interfaces. & \texttt{geometry\_msgs/msg/Twist} \\
+\bottomrule
+\end{tabularx}
+\caption{De la carpeta al mensaje. Un \texttt{.py} no es un nodo ni un topic: un nodo es lo que crea su función \texttt{main} al ejecutarse, y un topic es un nombre que los nodos usan.}
+\label{tab:cuatro}
+\end{table}
+
+La figura~\ref{fig:paquete} muestra el recorrido desde el comando hasta el nodo
+vivo. \texttt{ros2 run hexapod\_control gait\_node} busca en el paquete el
+ejecutable \texttt{gait\_node}; \texttt{setup.py} dice que ese nombre es la
+función \texttt{main} del módulo \texttt{gait\_node.py}; y esa función crea un
+objeto \texttt{GaitNode}, que es el nodo.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 9mm]
+  \node[caja=4.0cm,draw=Orange] (cmd) {\ttfamily ros2 run hexapod\_control gait\_node};
+  \node[caja=4.0cm, right=of cmd] (setup) {\textbf{setup.py}\\ \ttfamily\footnotesize gait\_node =\\ hexapod\_control.\\gait\_node:main};
+  \node[caja=4.0cm, below=of setup] (main) {\textbf{gait\_node.py}\\ \ttfamily\footnotesize def main(): \dots{} GaitNode()};
+  \node[nodo, left=of main] (vivo) {/gait\_node\\[-1pt]\footnotesize\normalfont (nodo vivo)};
+  \draw[flecha] (cmd) -- node[above,font=\scriptsize]{busca} (setup);
+  \draw[flecha] (setup) -- node[right,font=\scriptsize]{llama} (main);
+  \draw[flecha] (main) -- node[above,font=\scriptsize]{crea} (vivo);
+\end{tikzpicture}
+\caption{Del comando al nodo. El paquete \texttt{hexapod\_control} tiene tres
+ejecutables (\texttt{gait\_node}, \texttt{keyboard\_teleop},
+\texttt{joy\_to\_twist}) y otros módulos, como \texttt{gait.py} o
+\texttt{kinematics.py}, que no son ejecutables: son bibliotecas que los nodos importan.}
+\label{fig:paquete}
+\end{figure}
+
+El mapeo vive en \texttt{setup.py}. Cada línea de \texttt{console\_scripts} crea
+un ejecutable:
+
+\codigo{hexapod_control/setup.py}{46}{52}
+
+Por eso \texttt{gait.py} y \texttt{kinematics.py} no aparecen ahí: no tienen
+\texttt{main} y nadie los lanza con \texttt{ros2 run}. Son matemática pura que
+\texttt{gait\_node.py} importa. Separarlos así permite probarlos con
+\texttt{pytest} o desde un intérprete de Python sin levantar ROS (la
+demostración D2 lo hace).
+
+\subsec{Publicar en código: tres líneas}
+
+Un publicador se crea una vez, en el constructor del nodo, y después se usa
+cuantas veces se quiera. \texttt{keyboard\_teleop} es el ejemplo más corto del
+proyecto. Mira las líneas 87, 88 y 102:
+
+\codigo{hexapod_control/hexapod_control/keyboard_teleop.py}{80}{103}
+
+\begin{itemize}
+  \item \textbf{Línea 85.} \texttt{super().\_\_init\_\_('keyboard\_teleop')} le pone nombre al nodo. Ese nombre es el que aparece en \texttt{ros2 node list}.
+  \item \textbf{Línea 87.} \texttt{create\_publisher(Twist, '/hexapod/cmd\_vel', 10)} declara: «voy a publicar mensajes \texttt{Twist} en este topic». El 10 es la profundidad de la cola (cuántos mensajes guarda si el suscriptor va atrasado); el resto del perfil QoS queda por defecto (\emph{reliable}).
+  \item \textbf{Línea 88.} \texttt{create\_timer(0.1, self.publish)} pide que ROS llame a \texttt{self.publish} cada 0,1~s. Nadie llama a \texttt{publish} a mano.
+  \item \textbf{Línea 102.} \texttt{self.pub.publish(msg)} envía el mensaje. Desde ahí, DDS lo entrega a todos los suscriptores de \texttt{/hexapod/cmd\_vel}.
+\end{itemize}
+
+Fíjate en que \texttt{on\_key} (línea 90) no publica nada: solo cambia
+\texttt{self.cmd}. La tecla modifica el estado; el temporizador publica el
+estado. Esa separación es la razón por la que no hay que dejar la tecla apretada:
+la velocidad elegida queda guardada en \texttt{self.cmd} y el temporizador la
+sigue enviando cada 0,1~s hasta que otra tecla la cambie.
+
+\subsec{Suscribirse en código: una línea y una función}
+
+Suscribirse es pedirle a ROS que llame a una función cada vez que llegue un
+mensaje. \texttt{gait\_node} lo hace dos veces en su constructor:
+
+\codigo{hexapod_control/hexapod_control/gait_node.py}{113}{116}
+
+La línea 115 se lee así: «cuando llegue un \texttt{Twist} por
+\texttt{/hexapod/cmd\_vel}, llama a \texttt{self.on\_cmd\_vel} con ese mensaje».
+Esa función se llama \textbf{callback}. Tú no la llamas nunca; la llama ROS. Este
+es el callback, completo:
+
+\codigo{hexapod_control/hexapod_control/gait_node.py}{133}{136}
+
+No mueve el robot ni calcula nada: guarda la velocidad y la hora en que llegó.
+Un callback de suscripción debe ser así de corto, porque mientras corre, el nodo
+no atiende nada más. El trabajo pesado va en el temporizador.
+
+\begin{clases}[title={Comparado con lo que hacías en clases.}]
+En clases, el patrón era «me suscribo a una posición y, cuando llega, la mando al
+robot». Aquí el que se suscribe (\texttt{gait\_node}) no reenvía lo que recibe:
+lo guarda, y otro callback, el del temporizador, decide qué publicar a su propio
+ritmo. Recibir y publicar quedan desacoplados: llegan Twist a 10~Hz y salen
+ángulos a 50~Hz.
+\end{clases}
+
+\subsec{¿Dónde está el bucle? \texttt{rclpy.spin}}
+
+ROS sí tiene \texttt{main}. Es la función que \texttt{setup.py} apunta, y la de
+\texttt{gait\_node} tiene siete líneas útiles:
+
+\codigo{hexapod_control/hexapod_control/gait_node.py}{190}{199}
+
+\texttt{rclpy.init} prepara la comunicación; \texttt{GaitNode()} crea el nodo
+con sus publicadores, suscripciones y temporizador; y \texttt{rclpy.spin(node)}
+\textbf{no retorna nunca} (hasta Ctrl+C). Dentro de \texttt{spin} hay un bucle
+infinito, el \emph{executor}, que hace lo mismo una y otra vez
+(figura~\ref{fig:spin}): espera a que pase algo, ejecuta el callback que
+corresponde y vuelve a esperar
+(\href{https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Executors.html}{Executors, docs.ros.org}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[caja=3.3cm,draw=Orange] (init) at (0,0) {\texttt{rclpy.init()}\\ \texttt{GaitNode()}};
+  \node[caja=3.6cm] (espera) at (0,-1.8) {\textbf{esperar} hasta que\\ algo esté listo};
+  \node[decision] (que) at (0,-3.6) {¿qué llegó?};
+  \node[caja=3.5cm] (cb1) at (-4.6,-5.8) {\texttt{on\_cmd\_vel(msg)}\\ guarda la velocidad};
+  \node[caja=3.5cm] (cb2) at (0,-5.8) {\texttt{on\_joint\_states(msg)}\\ guarda ángulos (1.ª vez)};
+  \node[caja=3.5cm] (cb3) at (4.6,-5.8) {\texttt{step()}\\ calcula y \textbf{publica}\\ 18 ángulos};
+  \draw[flecha] (init) -- (espera);
+  \draw[flecha] (espera) -- (que);
+  \draw[flecha] (que.west) -| node[pos=0.25,above,font=\scriptsize]{llegó un Twist} (cb1.north);
+  \draw[flecha] (que.south) -- node[right,font=\scriptsize]{llegó un JointState} (cb2.north);
+  \draw[flecha] (que.east) -| node[pos=0.25,above,font=\scriptsize]{venció el timer (20 ms)} (cb3.north);
+  \draw[flecha] (cb1.south) -- ++(0,-0.5) -- (-6.8,-6.9) |- (espera.west);
+  \draw[flecha] (cb3.south) -- ++(0,-0.5) -- (6.8,-6.9) |- (espera.east);
+  \draw[flecha] (cb2.south) -- ++(0,-0.5) -| (-6.8,-6.9);
+  \node[font=\scriptsize\color{Gris}] at (0,-7.2) {cada callback termina y el bucle vuelve a «esperar»};
+  \node[draw=LightBlue,dashed,rounded corners,minimum width=14.6cm,minimum height=6.6cm,anchor=north] at (0,-1.0) {};
+  \node[font=\small\bfseries,text=LightBlue,anchor=north east] at (7.2,-1.1) {rclpy.spin(node)};
+\end{tikzpicture}
+\caption{Lo que hace \texttt{rclpy.spin} dentro de \texttt{gait\_node}. Es un
+\texttt{while True} que no escribimos nosotros: espera eventos y llama al
+callback de cada uno. El temporizador es solo un evento más, que se produce cada 20~ms.}
+\label{fig:spin}
+\end{figure}
+
+Hay otra forma de escribir el bucle, y el proyecto la usa en
+\texttt{keyboard\_teleop}. Ese nodo necesita leer el teclado, algo que ROS no
+sabe esperar, así que escribe su propio \texttt{while} y en cada vuelta llama a
+\texttt{spin\_once}, que atiende los eventos pendientes de ROS y retorna:
+
+\codigo{hexapod_control/hexapod_control/keyboard_teleop.py}{122}{128}
+
+\texttt{spin\_once(node, timeout\_sec=0.0)} hace una sola vuelta del bucle de la
+figura~\ref{fig:spin}: si el temporizador de 0,1~s venció, publica; si no,
+retorna de inmediato y el \texttt{while} vuelve a mirar el teclado. Las dos
+formas son equivalentes; \texttt{spin} es la normal y \texttt{spin\_once} dentro
+de un \texttt{while} propio se usa cuando hay que atender algo externo a ROS.
+
+\subsec{Entonces, ¿publicar, suscribir, publicar, suscribir?}
+
+Casi. En la marcha, el trabajo continuo es \textbf{publicar}. Las suscripciones
+quedan armadas una vez, en el constructor, y solo actualizan variables cuando
+llega algo. La figura~\ref{fig:frecuencias} muestra cuántas veces corre cada
+pieza en 0,2~s:
+
+\begin{itemize}
+  \item \texttt{keyboard\_teleop} publica un Twist cada 100~ms.
+  \item \texttt{gait\_node} publica 18 ángulos cada 20~ms, usando el último Twist que guardó. Entre dos Twist publica cinco veces.
+  \item \texttt{legs\_controller} ya está suscrito a \texttt{/legs\_controller/commands} desde que arrancó. El \texttt{controller\_manager} lo corre cada 10~ms: copia el último arreglo de ángulos recibido a las 18 articulaciones.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{fig_frecuencias.png}
+\caption{Tres relojes que no están sincronizados entre sí. Cada pieza usa el
+último dato que le llegó, sin esperar al siguiente. Frecuencias nominales de
+\texttt{keyboard\_teleop.py}, \texttt{gait.yaml} y \texttt{controllers.yaml}.}
+\label{fig:frecuencias}
+\end{figure}
+
+\begin{destacado}[title={Por qué publicar aunque nada cambie.}]
+Si \texttt{gait\_node} publicara solo cuando cambia algo, el robot quieto no
+recibiría comandos, y eso estaría bien para un brazo. Pero un pie que camina
+cambia de posición en cada instante aunque la velocidad pedida sea la misma, así
+que hay algo nuevo que publicar cada 20~ms. Con el teclado pasa algo parecido:
+publica siempre para que \texttt{gait\_node} sepa que el mando sigue vivo. Si los
+Twist dejan de llegar por 0,5~s (\texttt{cmd\_timeout}), \texttt{gait\_node}
+supone que se perdió el mando y frena.
+\end{destacado}
+
+\subsec{Comandos para mirar el sistema vivo}
+
+Estos comandos responden, con la simulación corriendo, las preguntas de esta
+parte. Todos son de solo lectura, salvo \texttt{ros2 topic pub}.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}p{6.2cm}Y@{}}
+\toprule
+\textbf{Comando} & \textbf{Qué responde} \\
+\midrule
+\texttt{ros2 node list} & Qué nodos existen \\
+\texttt{ros2 node info /gait\_node} & Qué publica, a qué se suscribe y qué servicios tiene un nodo \\
+\texttt{ros2 topic list -t} & Qué topics existen y su tipo \\
+\texttt{ros2 topic info -v /hexapod/cmd\_vel} & Quién publica y quién se suscribe a un topic, con su QoS \\
+\texttt{ros2 topic echo /hexapod/cmd\_vel} & Qué mensajes pasan \\
+\texttt{ros2 topic hz /legs\_controller/commands} & Con qué frecuencia (en tiempo de reloj) \\
+\texttt{ros2 interface show geometry\_msgs/msg/Twist} & Qué campos tiene un tipo de mensaje \\
+\texttt{rqt\_graph} & El grafo dibujado \\
+\bottomrule
+\end{tabularx}
+\caption{Inspección del grafo desde la terminal (requiere \texttt{source install/setup.bash}).}
+\end{table}
+
+La referencia oficial de esta parte es el tutorial
+\href{https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.html}{Writing a simple publisher and subscriber (Python)},
+que construye un publicador y un suscriptor desde cero con la misma estructura de
+\texttt{keyboard\_teleop}.

@@ -1,0 +1,104 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{analysis_orax}   % plantilla Fancy Analysis Report: fuente, colores, encabezado y pie
+% La ola del pie mide 29 mm: el margen inferior se agranda para que el texto no la pise
+\geometry{bottom=3.3cm,footskip=1.6cm}
+\usepackage{graphicx,booktabs,tabularx,array,amsmath,amssymb,enumitem,float,caption,needspace,multirow}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,shapes.misc,backgrounds}
+\usepackage[newfloat]{minted}
+\usepackage[colorlinks,urlcolor=MediumBlue,linkcolor=DarkGray,citecolor=DarkGray]{hyperref}
+
+\graphicspath{{figures/}{../img/}{../plan/}}
+\setmonofont{DejaVuSansMono}[Extension=.ttf,Scale=0.80,BoldFont=DejaVuSansMono-Bold,ItalicFont=DejaVuSansMono-Oblique,BoldItalicFont=DejaVuSansMono-BoldOblique]
+\setlength{\headheight}{16pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\makeatletter\g@addto@macro\UrlBreaks{\do\_}\makeatother
+\renewcommand{\arraystretch}{1.25}
+\captionsetup{font=small,labelfont={bf,color=Orange},textfont={color=DarkGray}}
+\setlist{itemsep=2pt,topsep=3pt}
+\setcounter{tocdepth}{2}
+\renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.6}\renewcommand{\textfraction}{0.12}\renewcommand{\floatpagefraction}{0.75}
+\definecolor{Verde}{RGB}{46,125,50}
+\definecolor{Rojo}{RGB}{198,40,40}
+\definecolor{Gris}{RGB}{95,107,122}
+\definecolor{FondoCodigo}{RGB}{246,248,251}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Recuadros: idea clave (naranjo), ojo (rojo), comparación con lo visto en clases (azul)
+\newtcolorbox{destacado}[1][]{enhanced,breakable,colback=white,colframe=Orange,
+  boxrule=0pt,leftrule=2.6pt,arc=0pt,outer arc=0pt,left=8pt,right=4pt,top=3pt,bottom=3pt,
+  fonttitle=\bfseries\color{Orange},coltitle=Orange,colbacktitle=white,
+  attach title to upper={\ },#1}
+\newtcolorbox{ojo}[1][]{enhanced,breakable,colback=white,colframe=Rojo,
+  boxrule=0pt,leftrule=2.6pt,arc=0pt,outer arc=0pt,left=8pt,right=4pt,top=3pt,bottom=3pt,
+  fonttitle=\bfseries\color{Rojo},coltitle=Rojo,colbacktitle=white,
+  attach title to upper={\ },#1}
+\newtcolorbox{clases}[1][]{enhanced,breakable,colback=LightGray,colframe=DarkBlue,
+  boxrule=0pt,leftrule=2.6pt,arc=0pt,outer arc=0pt,left=8pt,right=4pt,top=3pt,bottom=3pt,
+  fonttitle=\bfseries\color{DarkBlue},coltitle=DarkBlue,colbacktitle=LightGray,
+  attach title to upper={\ },#1}
+
+% Código: fragmentos tomados del archivo real, con su número de línea verdadero
+\setminted{fontsize=\small,linenos,numbersep=6pt,frame=leftline,framesep=6pt,
+  rulecolor=\color{LightBlue},bgcolor=FondoCodigo,breaklines,autogobble,style=friendly}
+\newcommand{\codigo}[3]{\inputminted[firstline=#2,lastline=#3,firstnumber=#2]{python}{../../src/#1}%
+  \nopagebreak\vspace{-4pt}\nopagebreak{\hfill\footnotesize\color{Gris}\texttt{\detokenize{src/#1}}, líneas #2–#3}\par}
+\newcommand{\archivo}[1]{\texttt{#1}}
+\newcommand{\seccion}[1]{\Needspace{18\baselineskip}\section{#1}}
+\newcommand{\subsec}[1]{\Needspace{9\baselineskip}\subsection{#1}}
+\newcommand{\subsub}[1]{\Needspace{6\baselineskip}\subsubsection*{\normalsize #1}}
+
+% Estilos TikZ comunes
+\tikzset{
+  nodo/.style={draw=DarkBlue,fill=DarkBlue!8,rounded rectangle,minimum height=8mm,inner xsep=8pt,font=\small\bfseries,text=DarkBlue,align=center},
+  nodogz/.style={draw=Gris,fill=Gris!10,rounded rectangle,minimum height=8mm,inner xsep=8pt,font=\small\bfseries,text=Gris,align=center},
+  nodohw/.style={draw=Orange,fill=Orange!10,dashed,rounded rectangle,minimum height=8mm,inner xsep=8pt,font=\small\bfseries,text=Orange!80!black,align=center},
+  topico/.style={draw=LightBlue,fill=white,rectangle,minimum height=6mm,inner sep=3pt,font=\footnotesize\ttfamily,align=center},
+  flecha/.style={-{Stealth[length=2.4mm]},thick,color=DarkGray},
+  caja/.style={draw=DarkBlue,fill=white,rectangle,rounded corners=2pt,minimum height=8mm,inner sep=4pt,font=\small,align=center,text width=#1},
+  caja/.default=3.2cm,
+  decision/.style={draw=Orange,fill=Orange!8,diamond,aspect=2.2,inner sep=1pt,font=\small,align=center},
+}
+
+\begin{document}
+
+%======================================================== PORTADA
+\begin{titlepage}
+\thispagestyle{fancy}
+\vspace*{0.4cm}
+{\color{Orange}\bfseries\large GUÍA DE ESTUDIO · OPEN ROBOTICS 2026-2}\par
+\vspace{0.5cm}
+{\color{DarkBlue}\bfseries\fontsize{34}{38}\selectfont Cómo camina\\[2pt] el hexápodo}\par
+\vspace{0.35cm}
+{\color{MediumBlue}\Large De la matemática de una pata al código que\\ publica 18 ángulos cincuenta veces por segundo}\par
+\vspace{0.7cm}
+\includegraphics[width=\linewidth]{render_iso_marcha.png}\par
+\vspace{0.5cm}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\textcolor{Gris}{Para} & Cesar Olivares Lavalovich\\
+\textcolor{Gris}{Proyecto} & \texttt{Evaluacion1\_version\_Hexapodo/} (rama \texttt{hexapodo})\\
+\textcolor{Gris}{Versión de ROS} & ROS\,2 Jazzy · Gazebo Harmonic · ros2\_control\\
+\textcolor{Gris}{Fecha} & Noviembre de 2026\\
+\end{tabularx}
+\vfill
+\includegraphics[height=1.3cm]{usach_logo.jpg}
+\end{titlepage}
+\setcounter{page}{2}
+
+\renewcommand{\contentsname}{Índice}
+\tableofcontents
+\newpage
+
+\input{partes/p0_intro}
+\input{partes/p1_repaso_ros}
+\input{partes/p2_estado_arte}
+\input{partes/p3_logica}
+\input{partes/p4_codigo}
+\input{partes/p5_demos}
+\input{partes/p6_cierre}
+
+\end{document}
