@@ -1,4 +1,4 @@
-Creado: /tmp/tmp.5MgxlN0WJT/cesar_olivares_2026_2.zip (14M, commit 2a50026)
+Creado: /tmp/tmp.RaFZLZDZiN/cesar_olivares_2026_2.zip (14M, commit f463dae)
 
 =================== 0. Descomprimir el zip de entrega ===================
 debconf: delaying package configuration, since apt-utils is not installed
@@ -18,33 +18,32 @@ src
 (rosdep ya inicializado)
 Warning: running 'rosdep update' as root is not recommended.
   You should run 'sudo rosdep fix-permissions' and invoke 'rosdep update' again without sudo.
-[1mexecuting command [apt-get install -y -qq ros-jazzy-ros2controlcli][0m
-[1mexecuting command [apt-get install -y -qq ros-jazzy-gz-ros2-control][0m
+[1mexecuting command [apt-get install -y -qq ros-jazzy-joint-state-publisher][0m
+[1mexecuting command [apt-get install -y -qq ros-jazzy-joint-state-publisher-gui][0m
 #All required rosdeps installed successfully
 rosdep exit: 0
 
 =================== README 3. Compilación ===================
 Starting >>> kr4_bringup
-Finished <<< kr4_bringup [1.75s]
+Finished <<< kr4_bringup [1.64s]
 
-Summary: 3 packages finished [5.66s]
+Summary: 3 packages finished [4.86s]
 
 =================== Tests (colcon test) ===================
-Summary: 55 tests, 0 errors, 0 failures, 0 skipped
+Summary: 47 tests, 0 errors, 0 failures, 0 skipped
 
 =================== README 4.1 display_launch.py (sin GUI: use_gui:=false, RViz falla sin pantalla) ===================
 ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5', 'joint_6', 'gripper_left_joint', 'gripper_right_joint']
 ---
 
 =================== README 4.2 bringup_launch.py headless ===================
-[INFO] [1796249396.893780929] [_ros2cli_9042]: waiting for service /controller_manager/list_controllers to become available...
 gripper_controller      position_controllers/JointGroupPositionController  active
 pid_controller          pid_controller/PidController                       active
 joint_state_broadcaster joint_state_broadcaster/JointStateBroadcaster      active
 
 =================== README 5. Verificación rápida (sensores) ===================
-average rate: 14.940
-average rate: 98.470
+average rate: 14.839
+average rate: 97.991
 
 =================== Prueba funcional teclado/joystick (integration_test.py) ===================
 1) Estado inicial: HOME de KUKA, pinza cerrada
@@ -64,24 +63,24 @@ average rate: 98.470
    joint_6              medido +0.149   esperado +0.150
    gripper_left_joint   medido +0.025   esperado +0.025
 3) Joystick X=+1, Y=-0.6 por 2 s → A1 ≈ +1.05, A2 ≈ HOME − 0.63 (quieto tras soltar)
-   joint_1              medido +1.080   esperado +1.050
-   joint_2              medido -2.223   esperado -2.201
+   joint_1              medido +1.100   esperado +1.050
+   joint_2              medido -2.235   esperado -2.201
    joint_3              medido +1.871   esperado +1.871
    joint_4              medido +0.200   esperado +0.200
    joint_5              medido +0.150   esperado +0.150
    joint_6              medido +0.149   esperado +0.150
    gripper_left_joint   medido +0.025   esperado +0.025
 4) Joystick 0.05 (bajo zona muerta 0.1) → sin cambios
-   joint_1              medido +1.080   esperado +1.050
-   joint_2              medido -2.220   esperado -2.201
+   joint_1              medido +1.100   esperado +1.050
+   joint_2              medido -2.233   esperado -2.201
    joint_3              medido +1.871   esperado +1.871
    joint_4              medido +0.200   esperado +0.200
    joint_5              medido +0.150   esperado +0.150
    joint_6              medido +0.149   esperado +0.150
    gripper_left_joint   medido +0.025   esperado +0.025
 5) A3 con 100 pulsaciones → saturado en 2.598 (límite 2.618 − margen 0.02)
-   joint_1              medido +1.080   esperado +1.050
-   joint_2              medido -2.219   esperado -2.201
+   joint_1              medido +1.100   esperado +1.050
+   joint_2              medido -2.231   esperado -2.201
    joint_3              medido +2.598   esperado +2.598
    joint_4              medido +0.200   esperado +0.200
    joint_5              medido +0.150   esperado +0.150
