@@ -189,7 +189,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
 - **Resultado:**
   - **Un comando:** `ros2 launch kr4_bringup bringup_launch.py` levanta Gazebo, RViz, los controladores, el puente de sensores y `arm_commander`. Con `use_microros:=true` agrega el agente de la ESP32. Argumentos: `world`, `use_rviz`, `headless`, `use_microros`, `serial_port` y `agent`. El teclado se lanza aparte, en su propia terminal, porque necesita leer de ella.
   - **Zip:** `scripts/make_release.sh` genera `cesar_olivares_2026_2.zip` desde el último commit (6,1 MB, sin `build/`, `install/` ni `log/`).
-  - **Prueba en un PC limpio** (`scripts/clean_room_test.sh`, Docker con `ros:jazzy` sin nada instalado): descomprime el zip, `rosdep install`, `colcon build`, `colcon test`, `display_launch.py` y `bringup_launch.py` headless con la prueba de integración. Pasó completa: `rosdep` sin errores, 46 tests sin fallas, los 3 controladores activos, cámara a 13,3 Hz e IMU a 85,8 Hz, y los 6 pasos de la prueba de integración. Log en [`docs/evidencia/prueba_en_limpio_2026-12-01.log`](docs/evidencia/prueba_en_limpio_2026-12-01.log).
+  - **Prueba en un PC limpio** (`scripts/clean_room_test.sh`, Docker con `ros:jazzy` sin nada instalado): descomprime el zip, `rosdep install`, `colcon build`, `colcon test`, `display_launch.py` y `bringup_launch.py` headless con la prueba de integración. Pasó completa: `rosdep` sin errores, 46 tests sin fallas, los 3 controladores activos, cámara a 13,3 Hz e IMU a 85,8 Hz, y los 6 pasos de la prueba de integración. Log en [`docs/evidencia/prueba_en_limpio_2026-12-02.log`](docs/evidencia/prueba_en_limpio_2026-12-02.log).
   - **Problema encontrado en la primera corrida:** el paso del joystick fallaba en el contenedor (A1 = 0,95 en vez de 1,0 a 1,1). Sin GPU la simulación va más lenta que el tiempo real, y la prueba medía los 2 s con el reloj del PC. Ahora mide en tiempo simulado (`use_sim_time`).
   - **Falta para entregar:** el zip aún trae la documentación y la presentación de Octavius (un archivo con ese nombre). Se reemplazan en la fase 7, y el zip definitivo se genera al final.
 
@@ -219,3 +219,10 @@ Cada fase termina con una verificación concreta y un commit en `main`. No se pa
 2. **Física del brazo pesado.** El brazo pesa unos 26 kg, con torques de hasta 119 N·m. Con la interfaz de posición de `gz_ros2_control` no debería haber problema, pero hay que vigilar vibraciones y juntas trabadas en los topes. Para eso existe `limit_margin` en `teleop.yaml`.
 3. **Convención de signos de KUKA.** A1 positivo gira en sentido horario visto desde arriba. El URDF oficial ya la respeta; no hay que invertir ejes.
 4. **Licencias.** Las mallas y la cinemática son de KUKA bajo Apache-2.0. Hay que conservar el aviso de licencia y citarlo en la documentación.
+
+## Entrega (2 dic 2026)
+
+- **Versión entregada:** tag de git `entrega-evaluacion-1`, sobre el commit que incluye este apartado. El zip `cesar_olivares_2026_2.zip` se genera desde ese commit con `scripts/make_release.sh`.
+- **Prueba en un PC limpio** sobre el zip de esa versión (Docker, `ros:jazzy`): `rosdep` sin errores, `colcon build` y `colcon test` sin fallas, los 3 controladores activos y los 6 pasos de la prueba de integración. Log en [`docs/evidencia/prueba_en_limpio_2026-12-02.log`](docs/evidencia/prueba_en_limpio_2026-12-02.log).
+- **Contenido del zip:** código, documentación, tutorial en PDF y DOCX, presentación en PDF y fuentes, firmware, el URDF de KUKA con su licencia y la hoja de datos. No trae `build/`, `install/` ni `log/`.
+- **Pendiente fuera del zip:** las pruebas H1 a H15 con la ESP32 real y recompilar el firmware desde el Arduino IDE.

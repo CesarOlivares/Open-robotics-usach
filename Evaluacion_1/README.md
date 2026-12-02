@@ -87,7 +87,7 @@ python3 scripts/integration_test.py             # con la simulación en marcha
 ./scripts/clean_room_test.sh                    # PC limpio con Docker (10 a 15 min)
 ```
 
-La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip de entrega y sigue estos pasos. Su último resultado, con 46 tests y los 6 pasos de integración, está en [`docs/evidencia/`](docs/evidencia/prueba_en_limpio_2026-12-01.log).
+La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip de entrega y sigue estos pasos. Su último resultado, con 46 tests y los 6 pasos de integración, está en [`docs/evidencia/`](docs/evidencia/prueba_en_limpio_2026-12-02.log).
 
 ## Limitaciones
 
