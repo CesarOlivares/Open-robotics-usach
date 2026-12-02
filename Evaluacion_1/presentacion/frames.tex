@@ -45,7 +45,7 @@
       Robot articulado en URDF/XACRO & 6 ejes de KUKA + pedestal + pinza & \color{tAccent}\textbf{Cumplido} \\
       RViz con RobotModel, TF y \texttt{joint\_state\_publisher} & \texttt{display\_launch.py}, sliders desde HOME & \color{tAccent}\textbf{Cumplido} \\
       Modelo en Gazebo con $\geq 2$ sensores & Cámara + IMU (plugins de Gazebo) & \color{tAccent}\textbf{Cumplido} \\
-      \texttt{ros2\_control} con teclado & \texttt{gz\_ros2\_control} + \texttt{keyboard\_teleop} & \color{tAccent}\textbf{Cumplido} \\
+      \texttt{ros2\_control} con teclado & \texttt{pid\_controller} + \texttt{keyboard\_teleop} & \color{tAccent}\textbf{Cumplido} \\
       Control con micro-ROS & ESP32 + joystick $\rightarrow$ A1 y A2 & \color{tPrim}\textbf{Falta prueba con placa} \\
       Todo desde un \textit{launch file} & \texttt{bringup\_launch.py} & \color{tAccent}\textbf{Cumplido} \\
       Entrega reproducible & zip + prueba en un PC limpio (Docker) & \color{tAccent}\textbf{Cumplido} \\
@@ -53,7 +53,7 @@
     \end{tabular}
   \end{table}
   \vfill
-  {\small Dos paquetes: \texttt{kr4\_description} (el modelo) y \texttt{kr4\_bringup} (simulación, control y nodos), más el firmware de la ESP32.}
+  {\small Tres paquetes, como en el \textit{workspace} de clases: \texttt{kr4\_description} (el modelo), \texttt{kr4\_control} (PID y nodos de comando) y \texttt{kr4\_bringup} (arranque de la simulación), más el firmware de la ESP32.}
 \end{frame}
 
 
@@ -173,7 +173,7 @@
     \node[nodo, text width=22mm] (kb)  at (0, 0.55)  {keyboard\_teleop};
     \node[nodo, text width=22mm] (esp) at (0,-0.55)  {ESP32 + joystick\\{\tiny vía micro-ROS}};
     \node[clave, text width=22mm] (ac) at (4.2, 0)   {arm\_commander};
-    \node[nodo, text width=26mm] (ctrl) at (8.6, 0)  {arm\_controller\\gripper\_controller};
+    \node[nodo, text width=26mm] (ctrl) at (8.6, 0)  {pid\_controller\\gripper\_controller};
     \node[caja, text width=24mm] (gz)  at (13.2, 0)  {\textbf{Gazebo}\\{\tiny física, cámara e IMU}};
     \node[nodo, text width=24mm] (br)  at (13.2, 1.6) {ros\_gz\_bridge};
     % Fila de retroalimentación
@@ -183,8 +183,8 @@
     % Flechas
     \draw[flecha] (kb.east) -- (ac.west);
     \draw[flecha] (esp.east) -- (ac.west);
-    \draw[flecha] (ac) -- node[rotulo, above] {6 ángulos, 50 Hz} (ctrl);
-    \draw[flecha] (ctrl) -- node[rotulo, above] {posición} (gz);
+    \draw[flecha] (ac) -- node[rotulo, above] {referencia, 50 Hz} (ctrl);
+    \draw[flecha] (ctrl) -- node[rotulo, above] {torque, 1 kHz} (gz);
     \draw[flecha] (gz) -- node[rotulo, right] {sensores} (br);
     \draw[flecha] (gz) -- node[rotulo, right] {ángulo medido} (jsb);
     \draw[flecha] (jsb) -- node[rotulo, below] {/joint\_states} (rsp);
@@ -198,7 +198,7 @@
     \node[num] at (jsb.north west) {5};
   \end{tikzpicture}}
   \vfill
-  {\scriptsize \textbf{1} Entrada (\texttt{Joy}) \quad \textbf{2} Integración y límites \quad \textbf{3} Controladores \quad \textbf{4} Simulación \quad \textbf{5} Medición y visualización}
+  {\scriptsize \textbf{1} Entrada (\texttt{Joy}) \quad \textbf{2} Integración y límites \quad \textbf{3} PID y pinza \quad \textbf{4} Simulación \quad \textbf{5} Medición y visualización}
 \end{frame}
 
 
@@ -239,8 +239,8 @@ SetEnvironmentVariable(
       \scriptsize
       \begin{tabular}{@{} l l r @{}}
         \toprule
-        Cámara RGB & 640$\times$480, 15 Hz & 14,7 Hz \\
-        IMU & orientación, $\omega$, $a$ & 97,8 Hz \\
+        Cámara RGB & 640$\times$480, 15 Hz & 14,5 Hz \\
+        IMU & orientación, $\omega$, $a$ & 98,3 Hz \\
         \bottomrule
       \end{tabular}
     \end{table}
@@ -254,23 +254,21 @@ SetEnvironmentVariable(
 %==============================================
 \subsection{ros2\_control}
 \begin{frame}[fragile]{\insertsectionhead}
-  \framesubtitle{La posición inicial va en el comando y en el estado}
+  \framesubtitle{El brazo se controla por \textbf{esfuerzo}: el PID calcula el torque de cada eje}
   \begin{columns}[c, onlytextwidth]
     \column{0.5\textwidth}
 \begin{lstlisting}[language=XML2]
 <joint name="joint_2">
-  <command_interface name="position">
-    <param name="initial_value">
-      -1.5707963</param>
-  </command_interface>
+  <command_interface name="effort"/>
   <state_interface name="position">
     <param name="initial_value">
       -1.5707963</param>
   </state_interface>
   <state_interface name="velocity"/>
+  <state_interface name="effort"/>
 </joint>
 \end{lstlisting}
-    {\scriptsize \texttt{ros2\_control.xacro}: HOME de KUKA, A2 $=-90^{\circ}$}
+    {\scriptsize \texttt{ros2\_control.xacro}: se manda torque; HOME de KUKA como estado inicial}
     \column{0.47\textwidth}
     \begin{table}
       \centering
@@ -278,20 +276,104 @@ SetEnvironmentVariable(
       \scriptsize
       \begin{tabular}{@{} l l @{}}
         \toprule
-        \texttt{arm\_controller} & A1 a A6 \\
-        \texttt{gripper\_controller} & 2 dedos \\
+        \texttt{pid\_controller} & A1 a A6, esfuerzo \\
+        \texttt{gripper\_controller} & 2 dedos, posición \\
         \texttt{joint\_state\_broadcaster} & \texttt{/joint\_states} \\
         \bottomrule
       \end{tabular}
     \end{table}
-    {\small Controlador de posición simple (\textit{lo que se publica es lo que se aplica}). Un \textit{joint trajectory controller} solo aporta si un planificador entrega trayectorias.}
+    {\small Es el \texttt{pid\_controller} oficial de \texttt{ros2\_controllers}: no se escribe, se \textbf{configura} en \texttt{kr4\_control/config/controllers.yaml}. Lazo a 1\,kHz.}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\subsection{PID}
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{Cada eje tiene su PID: la referencia entra y sale un torque limitado}
+  \centering
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tikzpicture}[x=1cm, y=1cm]
+    \node[caja, text width=20mm] (ref) at (0, 0) {referencia\\{\tiny \texttt{/pid\_controller/reference}}};
+    \node[caja, circle, inner sep=1pt] (sum) at (3.6, 0) {$-$};
+    \node[clave, text width=26mm] (pid) at (7.4, 0) {PID\\{\tiny $u = p\,e + i\!\int\! e + d\,\dot e$}};
+    \node[nodo, text width=20mm] (sat) at (11.4, 0) {límite\\{\tiny = esfuerzo del URDF}};
+    \node[caja, text width=22mm] (gz) at (15.2, 0) {Gazebo\\{\tiny articulación}};
+    \node[caja, text width=22mm] (med) at (7.4, -2.1) {posición medida\\{\tiny \texttt{/joint\_states}}};
+    \draw[flecha] (ref) -- (sum);
+    \draw[flecha] (sum) -- node[rotulo, above] {error} (pid);
+    \draw[flecha] (pid) -- (sat);
+    \draw[flecha] (sat) -- node[rotulo, above] {torque} (gz);
+    \draw[flecha] (gz.south) |- (med.east);
+    \draw[flecha] (med.west) -| (sum.south);
+  \end{tikzpicture}}
+  \vspace{3mm}
+  \begin{table}
+    \centering
+    \caption{Ganancias finales y torque máximo de cada eje.}
+    \scriptsize
+    \begin{tabular}{@{} l r r r r @{}}
+      \toprule
+      \textbf{Eje} & $p$ & $i$ & $d$ & Límite [N$\cdot$m] \\
+      \midrule
+      A1 & 1150 & 0 & 92 & 119 \\
+      A2 & 4400 & 1500 & 180 & 105,9 \\
+      A3 & 1400 & 500 & 44 & 54,3 \\
+      A4 / A5 / A6 & 34 / 60 / 1 & 10 / 18 / 0 & 0,92 / 1,2 / 0,034 & 11,8 / 12,3 / 6,9 \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{Las ganancias se calcularon con las masas del robot, no a prueba y error}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.52\textwidth}
+    \begin{enumerate}
+      \item \textbf{$p$ desde la gravedad.} Con el brazo estirado, A2 carga 37,9\,N$\cdot$m y A3 12,0\,N$\cdot$m. Con $p \geq \tau_{grav}/0{,}0087$\,rad el error por el peso queda bajo 0,5°
+      \item \textbf{$d$ para no oscilar.} $d = 2\sqrt{p\,I}$ (amortiguamiento crítico), con la inercia máxima de cada eje
+      \item \textbf{$i$ pequeña}, solo donde el peso desplaza el reposo (A2 a A5); A1 y A6 con $i=0$
+      \item \textbf{Saturación} en el esfuerzo máximo del URDF de KUKA
+    \end{enumerate}
+    \column{0.45\textwidth}
+    \begin{block}{Comprobación}
+      El PID, sin ayuda, sostuvo el brazo estirado con un torque de $-37{,}93$\,N$\cdot$m en A2 y $-11{,}95$\,N$\cdot$m en A3: \textbf{coincide con el cálculo}.
+    \end{block}
+    \vspace{2mm}
+    {\small En la simulación el peso es real: el brazo se sostiene \textit{porque} el PID empuja.}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{\insertsectionhead}
+  \framesubtitle{Respuesta al escalón de 0,2 rad: sin oscilar y en menos de 0,3 s}
+  \begin{columns}[c, onlytextwidth]
+    \column{0.58\textwidth}
+    \begin{figure}
+      \includegraphics[width=\textwidth]{escalon_pid.png}
+      \caption{Escalón de 0,2 rad en cada eje, con el PID.}
+    \end{figure}
+    \column{0.4\textwidth}
+    \begin{table}
+      \centering
+      \caption{Peor caso de los 6 ejes (HOME y estirado).}
+      \scriptsize
+      \begin{tabular}{@{} l r @{}}
+        \toprule
+        Sobrepaso & $\leq$ 4,8 \% \\
+        Asentamiento & $\leq$ 0,30 s \\
+        Error final & $\leq$ 0,06° \\
+        \bottomrule
+      \end{tabular}
+    \end{table}
+    {\small Con el control por posición de Gazebo, el asentamiento era 0,38\,s en todos los ejes: el PID es de \textbf{2 a 5 veces más rápido}.}
   \end{columns}
 \end{frame}
 
 %--------------------------------------
 \subsection{arm\_commander}
 \begin{frame}{\insertsectionhead}
-  \framesubtitle{Un solo nodo reúne teclado y joystick: el controlador pide los 6 ángulos}
+  \framesubtitle{Un solo nodo reúne teclado y joystick y le pasa la referencia al PID}
   \begin{columns}[c, onlytextwidth]
     \column{0.5\textwidth}
     \begin{table}
@@ -317,19 +399,11 @@ SetEnvironmentVariable(
     \[ q \leftarrow \operatorname{clamp}\bigl(q + v\,\omega_{max}\,\Delta t,\; q_{min},\; q_{max}\bigr) \]
     \begin{itemize}
       \item $v \in [-1,1]$, $\omega_{max} = 0{,}5$\,rad/s (28,6\,°/s)
-      \item Límites del URDF, achicados 0,02\,rad por lado
-      \item Sin datos por 0,2\,s, A1 y A2 se detienen
+      \item Límites del URDF menos 0,02\,rad
+      \item Sin datos por 0,2\,s, A1 y A2 paran
+      \item HOME (\texttt{h}): \textbf{rampa} a 0,8\,rad/s
     \end{itemize}
   \end{columns}
-\end{frame}
-
-%--------------------------------------
-\begin{frame}{\insertsectionhead}
-  \framesubtitle{El brazo sigue al comando con un atraso máximo de 6,4°}
-  \centering
-  \includegraphics[height=0.66\textheight]{grafico_respuesta_articular.png}
-  \vfill
-  {\scriptsize Comando de \texttt{arm\_commander} y posición medida en Gazebo: A1 con el joystick (2 s), A3, A6 y A5 con el teclado, y vuelta a HOME con \texttt{h}.}
 \end{frame}
 
 
@@ -367,23 +441,24 @@ SetEnvironmentVariable(
   \framesubtitle{Lo que se midió y con qué resultado}
   \begin{table}
     \centering
-    \caption{Verificación del proyecto (1 de diciembre de 2026).}
+    \caption{Verificación del proyecto (2 de diciembre de 2026).}
     \scriptsize
     \begin{tabular}{@{} l l l @{}}
       \toprule
       \textbf{Prueba} & \textbf{Qué comprueba} & \textbf{Resultado} \\
       \midrule
-      \texttt{colcon test} & lógica, URDF contra YAML, modelo contra la hoja de datos, estilo & 46 de 46 \\
-      HOME durante 60 s & desvío de los 6 ejes en 5.646 mensajes & 0,0° \\
-      Sensores & cámara e IMU en Gazebo & 14,7 Hz y 97,8 Hz \\
+      \texttt{colcon test} & lógica, URDF contra YAML, modelo contra la hoja de datos, estilo & 47 de 47 \\
+      HOME durante 60 s & desvío de los 6 ejes, con el PID sosteniendo el peso & 0,00° \\
+      Escalón de 0,2 rad & sobrepaso, asentamiento y error final & 4,8 \%, 0,30 s, 0,06° \\
+      Sensores & cámara e IMU en Gazebo & 14,5 Hz y 98,3 Hz \\
       Prueba de integración & teclado, joystick, zona muerta, saturación, HOME & 6 de 6 pasos \\
       PC limpio (Docker) & instalar, compilar, probar y simular desde el zip & Completa \\
-      Alcance de la mesa & cinemática inversa a los 3 objetos & Alcanzables \\
+      Alcance de la mesa & 15 puntos sobre los 3 objetos, con rampa & $<$ 0,3° \\
       \bottomrule
     \end{tabular}
   \end{table}
   \vfill
-  {\small En Gazebo, el brazo llegó al cubo rojo con 0,0° de error y sin moverlo. Las bajadas al cubo verde y al cilindro azul quedaron bloqueadas por contacto.}
+  {\small El brazo llegó al cubo rojo sin moverlo (0,0\,mm). Al bajar, el cubo verde se desplazó 7,6\,mm y el cilindro azul unos 220\,mm: la causa no se investigó.}
 \end{frame}
 
 %--------------------------------------
@@ -400,7 +475,8 @@ SetEnvironmentVariable(
       Gazebo no encontraba las mallas & No entiende \texttt{package://} & \texttt{GZ\_SIM\_RESOURCE\_PATH} en el launch \\
       El brazo caía a la pose estirada al arrancar & Solo el estado inicial valía HOME & \texttt{initial\_value} también en el comando \\
       Los dedos de la pinza no se movían & Límite inferior igual a la posición cerrada: DART traba la junta & Límite en $-2$\,mm; 2 tests lo vigilan \\
-      El joystick fallaba en el contenedor & La simulación va más lenta que el tiempo real & La prueba mide en tiempo simulado \\
+      Un salto de referencia movía los objetos & El PID responde en 0,1 s y el dedo golpea & Rampa de 2 s: 0,0\,mm (antes 56,6) \\
+      Los dedos topaban el límite con el PID rápido & Poco amortiguamiento (0,5) & Amortiguamiento 10 N$\cdot$s/m; un test lo vigila \\
       \bottomrule
     \end{tabular}
   \end{table}
@@ -415,7 +491,8 @@ SetEnvironmentVariable(
     \textbf{Lo que se logró}
     \begin{itemize}
       \item El modelo oficial de KUKA, sin modificar, con pedestal, pinza y sensores propios
-      \item Control con teclado y joystick; casi todo el código del brazo anterior se reutilizó
+      \item \textbf{PID por esfuerzo} en los 6 ejes, con ganancias calculadas y comprobadas contra el simulador
+      \item Control con teclado y joystick; tres paquetes ordenados como en clases
       \item Entrega que se instala y se prueba sola en un PC limpio
     \end{itemize}
     \column{0.47\textwidth}
@@ -446,7 +523,7 @@ rosdep install --from-paths src --ignore-src -y
 colcon build && source install/setup.bash
 
 ros2 launch kr4_bringup bringup_launch.py       # Gazebo + RViz + control
-ros2 run kr4_bringup keyboard_teleop            # en otra terminal
+ros2 run kr4_control keyboard_teleop            # en otra terminal
 ros2 topic pub -r 20 /kr4/joystick sensor_msgs/msg/Joy "{axes: [0.5, 0.0]}"
   \end{lstlisting}
   \vspace{2mm}

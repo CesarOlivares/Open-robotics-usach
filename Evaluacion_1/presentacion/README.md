@@ -1,6 +1,6 @@
 # Presentación: KUKA KR 4 R600 en ROS 2
 
-Presentación del proyecto con la plantilla Beamer **USACH theme** (tema Trigon), sin animaciones ni transiciones. Dura unos 15 minutos: 16 láminas de exposición, más tres anexos y las referencias.
+Presentación del proyecto con la plantilla Beamer **USACH theme** (tema Trigon), sin animaciones ni transiciones. Dura unos 15 minutos: 17 láminas de exposición (con el control PID), más tres anexos y las referencias.
 
 | Archivo | Contenido |
 |---|---|
