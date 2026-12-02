@@ -244,7 +244,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - `README.md`: sección del control PID con la tabla de ganancias y el resultado; 47 tests; limitaciones al día.
   - `docs/guia_estudio/GUIA_DESDE_CERO.md`: el capítulo 8 pasó de «qué tiene (y qué no)» a «cómo lo usa nuestro proyecto», con el diseño de las ganancias y los problemas que aparecieron; también el capítulo 7, el resumen, las preguntas del profesor y el glosario.
   - `PLAN_KR4.md` lleva un aviso al inicio que remite a este plan.
-- **Pendiente de la fase 5:** las láminas de control de la presentación (`presentacion/frames.tex`) siguen mostrando el control por posición y el `arm_controller`.
+- **Presentación (2 dic 2026):** se rehízo en PowerPoint con la plantilla USACH (`presentacion/Presentacion_KR4.pptx`), con el lazo PID, las ganancias y la respuesta al escalón. La versión Beamer se eliminó.
 
 ### Fase 5b: El control pasa a su propio paquete (2 dic 2026)
 
