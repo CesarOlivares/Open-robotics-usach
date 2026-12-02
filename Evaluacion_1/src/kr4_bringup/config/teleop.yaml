@@ -7,8 +7,8 @@
 
 arm_commander:
   ros__parameters:
-    # Orden de los 6 ángulos que espera /arm_controller/commands.
-    # Debe coincidir con "joints" de arm_controller en controllers.yaml.
+    # Orden de los 6 ángulos que se publican en /pid_controller/reference.
+    # Debe coincidir con "dof_names" de pid_controller en controllers.yaml.
     arm_joints:
       - joint_1
       - joint_2

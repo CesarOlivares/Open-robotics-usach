@@ -21,6 +21,8 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>position_controllers</exec_depend>
+  <!-- PID del brazo (control por esfuerzo) -->
+  <exec_depend>pid_controller</exec_depend>
   <!-- Comando "ros2 control ..." (list_controllers, etc.) usado en el README -->
   <exec_depend>ros2controlcli</exec_depend>
 
@@ -28,6 +30,8 @@
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <!-- control_msgs/MultiDOFCommand: la referencia del pid_controller -->
+  <exec_depend>control_msgs</exec_depend>
 
   <exec_depend>rviz2</exec_depend>
   <exec_depend>launch</exec_depend>

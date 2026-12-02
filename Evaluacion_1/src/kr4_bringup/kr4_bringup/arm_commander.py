@@ -16,11 +16,12 @@
 Nodo arm_commander: une joystick y teclado en un solo comando para el brazo.
 
 Problema que resuelve:
-    arm_controller (JointGroupPositionController) necesita recibir SIEMPRE
-    los 6 ángulos del brazo juntos. El joystick mueve A1 y A2, y el teclado
+    pid_controller necesita recibir SIEMPRE los 6 ángulos del brazo juntos
+    (la referencia de sus 6 PID). El joystick mueve A1 y A2, y el teclado
     A3 a A6: si cada uno publicara directo al controlador, uno sobrescribiría
     lo que mandó el otro. Este nodo guarda el vector objetivo completo y lo
-    actualiza con ambas fuentes.
+    actualiza con ambas fuentes. El PID, en cada eje, convierte la diferencia
+    entre esa referencia y el ángulo medido en un torque.
 
 Entradas:
     /robot_description   (std_msgs/String)       límites de cada articulación
@@ -35,7 +36,8 @@ Entradas:
                                 (home_pose, A2 = -90° y A3 = +90°)
 
 Salidas:
-    /arm_controller/commands     (std_msgs/Float64MultiArray) 6 ángulos [rad]
+    /pid_controller/reference    (control_msgs/MultiDOFCommand) 6 ángulos [rad],
+                                 con los nombres de las juntas en dof_names
     /gripper_controller/commands (std_msgs/Float64MultiArray) apertura de
                                  cada dedo [m], el mismo valor para ambos
 
@@ -46,6 +48,7 @@ import math
 import signal
 from typing import Dict, List, Optional
 
+from control_msgs.msg import MultiDOFCommand
 from kr4_bringup.arm_logic import (apply_deadzone, apply_step,
                                    integrate_velocity, parse_joint_limits,
                                    soft_limits, step_toward)
@@ -118,8 +121,9 @@ class ArmCommander(Node):
         self.create_subscription(Joy, '/kr4/joystick', self.on_joystick, 10)
         self.create_subscription(Joy, '/kr4/keyboard', self.on_keyboard, 10)
 
+        # Referencia de los PID del brazo (los 6 ejes en un solo mensaje)
         self.arm_pub = self.create_publisher(
-            Float64MultiArray, '/arm_controller/commands', 10)
+            MultiDOFCommand, '/pid_controller/reference', 10)
         self.gripper_pub = self.create_publisher(
             Float64MultiArray, '/gripper_controller/commands', 10)
 
@@ -214,8 +218,9 @@ class ArmCommander(Node):
                     self.target[joint], axis, self.max_velocity, self.dt,
                     self.limits[joint])
 
-        self.arm_pub.publish(Float64MultiArray(
-            data=[self.target[j] for j in self.arm_joints]))
+        self.arm_pub.publish(MultiDOFCommand(
+            dof_names=self.arm_joints,
+            values=[self.target[j] for j in self.arm_joints]))
 
     def joystick_alive(self) -> bool:
         """

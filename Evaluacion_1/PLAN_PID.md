@@ -186,7 +186,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
 - **Límite de la prueba:** un escalón grande (0,8 rad) en A2 deja un error final de 0,47° y un asentamiento de 2 s, porque la cola de la integral es lenta cuando el brazo cambia mucho de postura. Está dentro del criterio de error, pero se anota. Un escalón de +0,8 rad desde estirado no es válido: A2 llega a +0,698 rad (+40°) y el objetivo excede su límite.
 - **Hallazgo del entorno:** durante una medición, otra simulación en el mismo PC (el hexápodo de otro proyecto, con `legs_controller`) apareció en el mismo `ROS_DOMAIN_ID` y dejó vacía una prueba. Las mediciones finales se repitieron con `export ROS_DOMAIN_ID=42`. Para volver a medir sin sorpresas, conviene usar un dominio propio.
 
-### Fase 3: `arm_commander` manda referencias al PID
+### Fase 3: `arm_commander` manda referencias al PID ✅ (2 dic 2026)
 
 - `arm_commander` publica en la referencia del PID (`control_msgs/MultiDOFCommand`, con `dof_names` y `values`) en vez de `/arm_controller/commands`. La lógica de teclado, joystick, límites blandos y HOME no cambia: solo el mensaje de salida.
 - Agregar `control_msgs` a las dependencias de `kr4_bringup`.
@@ -195,6 +195,11 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - `colcon test` pasa.
   - El teclado y el joystick mueven el brazo en Gazebo.
   - La tecla `h` vuelve a HOME.
+- **Resultado:**
+  - **Cambios en el código:** `arm_commander` publica en `/pid_controller/reference` un `control_msgs/MultiDOFCommand` con los 6 ejes (`dof_names` y `values`) a 50 Hz, en vez del `Float64MultiArray` de `/arm_controller/commands`. La lógica de teclado, joystick, límites blandos, watchdog y HOME no cambió. `package.xml` suma `control_msgs` y `pid_controller`, y los comentarios de `teleop.yaml` apuntan al nuevo controlador.
+  - **Prueba de integración** (`scripts/integration_test.py`, con la simulación completa y el PID): los **6 pasos coinciden**, en dos lanzamientos limpios. Teclado en A3 a A6, joystick en A1 y A2, zona muerta, saturación de A3 en 2,598 rad y vuelta a HOME con `h`.
+  - **Tests:** 51, sin fallas. Nuevos: `arm_commander` publica donde escucha el PID (y no queda ninguna referencia a `/arm_controller/`), y los dedos tienen amortiguamiento suficiente.
+  - **Problema encontrado en la prueba de integración: la pinza.** El paso 2 medía `0,030 m` en un dedo en vez de `0,025 m`, de forma reproducible. Causa: con el brazo por PID, A6 acelera mucho más rápido que antes y empuja los dedos a lo largo de su eje; con un amortiguamiento de 0,5 N·s/m se iban contra el tope de 30 mm y la junta quedaba trabada, el mismo mecanismo del tope inferior (fase 3 de `PLAN_KR4.md`). **Solución:** amortiguamiento de los dedos de 0,5 a 10 N·s/m. La pinza sigue abriéndose y cerrándose en 0,25 s, sin sobrepaso, y un test lo vigila. No se había visto con el control por posición, porque Gazebo movía los ejes más lento.
 
 ### Fase 4: Pruebas de todo el sistema
 

@@ -177,3 +177,13 @@ def test_home_is_the_initial_value_of_every_commanded_joint(urdf_root):
     for i, degrees in enumerate(HOME_DEG):
         assert initial[f'joint_{i + 1}'] == pytest.approx(math.radians(degrees),
                                                           abs=1e-6)
+
+
+def test_fingers_have_enough_damping_for_the_fast_pid_arm(urdf_root):
+    # Con el brazo por PID, las aceleraciones de A6 empujan los dedos a lo largo
+    # de su eje: con poco amortiguamiento chocan con el tope y la junta queda
+    # trabada (pasó con 0,5 N·s/m). Se pide al menos 5.
+    for joint in urdf_root.findall('joint'):
+        if joint.get('type') == 'prismatic':
+            amortiguamiento = float(joint.find('dynamics').get('damping'))
+            assert amortiguamiento >= 5.0, joint.get('name')

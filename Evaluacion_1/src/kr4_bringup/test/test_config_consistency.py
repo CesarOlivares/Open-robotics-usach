@@ -197,3 +197,16 @@ def test_pid_output_is_clamped_to_the_urdf_effort_limit(urdf_root, controllers, 
     for joint in teleop['arm_joints']:
         assert gains[joint]['u_clamp_max'] == pytest.approx(esfuerzo[joint], abs=0.05)
         assert gains[joint]['u_clamp_min'] == pytest.approx(-esfuerzo[joint], abs=0.05)
+
+
+def test_commander_publishes_where_the_pid_listens(controllers, teleop):
+    # El PID escucha en /<nombre del controlador>/reference y arm_commander
+    # debe publicar ahí, con los mismos ejes en el mismo orden.
+    assert 'pid_controller' in controllers['controller_manager']['ros__parameters']
+    with open(os.path.join(CONFIG_DIR, '..', 'kr4_bringup', 'arm_commander.py'),
+              encoding='utf-8') as f:
+        fuente = f.read()
+    assert "'/pid_controller/reference'" in fuente
+    assert '/arm_controller/' not in fuente
+    assert teleop['arm_joints'] == \
+        controllers['pid_controller']['ros__parameters']['dof_names']

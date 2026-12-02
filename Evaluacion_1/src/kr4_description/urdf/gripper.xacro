@@ -39,6 +39,12 @@
   <xacro:property name="finger_z" value="0.050"/>
   <xacro:property name="finger_mass" value="0.03"/>
 
+  <!-- Amortiguamiento de los dedos [N·s/m]. Con el brazo por PID, las
+       aceleraciones de A6 empujan los dedos a lo largo de su eje; con 0,5 se
+       iban contra el tope de 30 mm y la junta quedaba trabada (la prueba de
+       integración medía 0,030 m en vez de 0,025). Con 10 no se mueven. -->
+  <xacro:property name="finger_damping" value="10.0"/>
+
   <!-- Recorrido de cada dedo [m] y límites de la articulación -->
   <!-- El límite inferior queda 2 mm bajo el 0 (pinza cerrada): en Gazebo (DART)
        una junta que parte exactamente sobre su límite queda trabada y no se
@@ -95,7 +101,7 @@
       <axis xyz="0 1 0"/>
       <limit lower="${gripper_lower}" upper="${gripper_upper}"
              velocity="${gripper_velocity}" effort="${gripper_effort}"/>
-      <dynamics damping="0.5" friction="0.0"/>
+      <dynamics damping="${finger_damping}" friction="0.0"/>
     </joint>
     <xacro:finger_link name="finger_left_link"/>
 
@@ -107,7 +113,7 @@
       <axis xyz="0 -1 0"/>
       <limit lower="${gripper_lower}" upper="${gripper_upper}"
              velocity="${gripper_velocity}" effort="${gripper_effort}"/>
-      <dynamics damping="0.5" friction="0.0"/>
+      <dynamics damping="${finger_damping}" friction="0.0"/>
     </joint>
     <xacro:finger_link name="finger_right_link"/>
 
