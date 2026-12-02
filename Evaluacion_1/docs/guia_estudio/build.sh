@@ -10,12 +10,11 @@ trap 'rm -rf "$TMP"' EXIT
 python3 - "$OUT/GUIA_DESDE_CERO.md" "$TMP/guia.md" <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding='utf-8').read()
-s = s[s.index('**Cómo usarla.**'):]
+s = s[s.index('\n') + 1:]                          # sin el título (va en la portada)
 s = re.sub(r'## Índice.*?\n---\n', '', s, count=1, flags=re.S)
 s = s.replace('../img/', 'docs/img/')
-for a, b in (('├──', '|--'), ('└──', '`--'), ('│', '|')):
+for a, b in (('├──', '|--'), ('└──', '`--'), ('│', '|'), ('├─', '|-'), ('└─', '`-')):
     s = s.replace(a, b)
-s = 'Esta guía es para quien se perdió en la base y quiere entender el proyecto sin saber ROS 2.\n\n' + s
 open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
 
