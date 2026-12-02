@@ -67,14 +67,14 @@ El proyecto cumple la pauta completa en simulación. Lo único que depende de ha
 | R4 | `joint_state_publisher` | `joint_state_publisher_gui`, un slider por eje, parte en HOME | `/joint_states` en HOME | ✅ |
 | R5 | RobotModel y TF en RViz | `bringup.rviz` con RobotModel, TF y la imagen de la cámara | Ejecución sin errores | ✅ |
 | R6 | Modelo en Gazebo | Robot fijo al piso, con mesa de trabajo y tres objetos | HOME estable 60 s, 0,0° de desvío | ✅ |
-| R7 | ≥ 2 plugins de sensores | Cámara RGB e IMU | `ros2 topic hz`: 14,7 Hz y 97,8 Hz | ✅ |
-| R8 | `ros2_control` y teclado | `gz_ros2_control` con interfaz de posición; teclado en A3 a A6 y pinza | `scripts/integration_test.py` | ✅ |
+| R7 | ≥ 2 plugins de sensores | Cámara RGB e IMU | `ros2 topic hz`: 14,5 Hz y 98,3 Hz | ✅ |
+| R8 | `ros2_control` y teclado | `gz_ros2_control` con interfaz de esfuerzo y un PID por eje; teclado en A3 a A6 y pinza | `scripts/integration_test.py` | ✅ |
 | R9 | micro-ROS | ESP32 con joystick, agente y firmware `kr4_joystick` | Joystick simulado con `ros2 topic pub`; placa física pendiente | 🟡 |
 | R10 | Todo con un launchfile | `bringup_launch.py` con argumentos | Un comando levanta todo | ✅ |
 | R11 | Estructura de carpetas | Estándar ROS 2 (Anexo A) | Revisión | ✅ |
 | R12 | Presentación PDF + editable, ≤ 15 min | `presentacion/` (Beamer, plantilla USACH) | Checklist de formato | ✅ |
 | R13 | Tutorial PDF + editable | Este documento: `DOCUMENTACION.md` (editable) y `docs/tutorial/` (PDF y DOCX) | Checklist de formato | ✅ |
-| R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 46 tests, 6 pasos de integración | ✅ |
+| R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 51 tests, 6 pasos de integración | ✅ |
 
 ---
 
@@ -130,7 +130,7 @@ Antes de escribir código se revisó el modelo contra la hoja de datos. Con todo
 
 ![Nodos y tópicos](docs/img/grafo_nodos.png)
 
-El flujo de un comando va de izquierda a derecha en la Figura 1. Una tecla o un movimiento del joystick llega a `arm_commander` como un mensaje `sensor_msgs/Joy`. El nodo suma ese movimiento al ángulo objetivo de cada eje, lo limita al rango permitido y publica los 6 ángulos en `/arm_controller/commands`. El `controller_manager` que vive dentro de Gazebo copia esos ángulos a las interfaces de comando de cada junta, y la simulación las mueve. De vuelta, el `joint_state_broadcaster` publica `/joint_states`, que usan RViz (a través de `robot_state_publisher`) y el propio `arm_commander`.
+El flujo de un comando va de izquierda a derecha en la Figura 1. Una tecla o un movimiento del joystick llega a `arm_commander` como un mensaje `sensor_msgs/Joy`. El nodo suma ese movimiento al ángulo objetivo de cada eje, lo limita al rango permitido y publica los 6 ángulos como **referencia** en `/pid_controller/reference`. El `pid_controller`, que vive dentro de Gazebo, compara esa referencia con el ángulo medido de cada eje y calcula un **torque** con su PID; Gazebo aplica ese torque a la articulación. De vuelta, el `joint_state_broadcaster` publica `/joint_states`, que usan RViz (a través de `robot_state_publisher`), el propio `arm_commander` y el PID.
 
 Se separó la **descripción** (`kr4_description`: modelo, mallas, RViz) del **bringup** (`kr4_bringup`: simulación, control, nodos y micro-ROS). Es la convención de los tutoriales oficiales y de `ros2_control_demos`: el modelo queda reutilizable, por ejemplo para la interfaz visual de otro ramo, sin arrastrar la configuración de simulación.
 
@@ -253,40 +253,85 @@ El frame óptico de la cámara sigue la convención REP-103 [9] (z hacia adelant
 
 ![IMU](docs/img/grafico_imu.png)
 
-### 5.6 ros2_control: interfaces y controladores
+### 5.6 ros2_control: interfaces, controladores y PID
 
 El bloque `<ros2_control>` de `ros2_control.xacro` le dice al `controller_manager` qué articulaciones existen y qué interfaces ofrece cada una:
 
 | Interfaz | Qué es | Equivalente en un robot real |
 |---|---|---|
-| comando `position` | ángulo objetivo [rad] (en la pinza, apertura del dedo [m]) | orden de posición al servo del eje |
+| comando `effort` (A1 a A6) | torque a aplicar [N·m] | corriente al motor del eje |
+| comando `position` (pinza) | apertura del dedo [m] | orden de posición al servo |
 | estado `position` | ángulo medido | lectura del encoder |
 | estado `velocity` | velocidad medida | derivada de la lectura del encoder |
 
-El plugin de hardware `gz_ros2_control/GazeboSimSystem` lee y escribe las juntas de la simulación. Con interfaz de posición, el plugin cierra el lazo, y por eso no se configura un PID propio: en el KR 4 real lo haría el controlador KR C5 micro.
+El plugin de hardware `gz_ros2_control/GazeboSimSystem` lee y escribe las juntas de la simulación. **El brazo se controla por esfuerzo**: Gazebo solo aplica el torque que se le pide, y quien cierra el lazo de posición es un controlador PID de ROS. La pinza, en cambio, queda con control de posición: es un mecanismo de dos dedos de 30 g y no tiene sentido sintonizar dos PID más.
 
-**Posición inicial.** HOME se declara como `initial_value` de la interfaz de **comando** y de la de **estado** de cada junta. Con solo el estado, el comando partiría en 0 y el brazo se iría de HOME a la pose estirada apenas arranca la simulación.
+**Posición inicial.** HOME se declara como `initial_value` del **estado** `position` de cada eje: es donde Gazebo coloca la junta al crear el robot. El comando de esfuerzo parte en 0, y el `pid_controller` toma como referencia la posición medida al activarse, así que sostiene lo que encuentra. Medido en dos lanzamientos limpios, ningún eje se aleja de HOME más de 0,005° al quedar activo el PID.
 
 ```xml
-<xacro:position_joint name="joint_2" initial="-1.5707963"/>
-<xacro:position_joint name="joint_3" initial="1.5707963"/>
+<xacro:effort_joint name="joint_2" initial="-1.5707963"/>
+<xacro:effort_joint name="joint_3" initial="1.5707963"/>
 ```
 
-**Controladores** (`config/controllers.yaml`). Los tres son de paquetes oficiales de `ros2_controllers` [4]:
+**Controladores** (`config/controllers.yaml`), todos de paquetes oficiales de `ros2_controllers` [4]:
 
 | Controlador | Tipo | Juntas | Qué hace |
-|---------------|--------------------|-------------|-------------------|
+|---------------|--------------------------|-------------|--------------------|
 | `joint_state_broadcaster` | `JointStateBroadcaster` | todas | Publica `/joint_states` con la posición y la velocidad medidas |
-| `arm_controller` | `position_controllers/JointGroupPositionController` | `joint_1` a `joint_6` | Recibe 6 ángulos en un `Float64MultiArray` y los copia a las interfaces de comando |
-| `gripper_controller` | `position_controllers/JointGroupPositionController` | los dos dedos | Igual, con 2 valores |
+| `pid_controller` | `pid_controller/PidController` | `joint_1` a `joint_6` | Un PID por eje: recibe 6 ángulos de referencia en un `MultiDOFCommand` y escribe un torque en cada junta |
+| `gripper_controller` | `position_controllers/JointGroupPositionController` | los dos dedos | Copia 2 aperturas a las interfaces de posición |
 
-**Por qué este controlador y no `joint_trajectory_controller`.** El JTC recibe una trayectoria completa (puntos con su instante de llegada), interpola entre ellos y verifica tolerancias: es el estándar cuando un planificador, como MoveIt, genera los movimientos. Aquí el operador mueve el brazo en tiempo real con teclado y joystick, y `arm_commander` ya genera incrementos pequeños y suaves, así que la interpolación no aportaría nada. El `JointGroupPositionController` se explica en una línea: lo que se publica es lo que se aplica. El JTC es la elección natural si más adelante se planifican trayectorias (§10).
+**El PID.** Para cada eje, con *error* = referencia − posición medida:
+
+> **torque = p · error + i · ∫error dt + d · d(error)/dt**   [N·m]
+
+con `p` en N·m/rad, `i` en N·m/(rad·s) y `d` en N·m·s/rad. El `controller_manager` corre a **1 kHz** (`update_rate: 1000`): un PID que manda torque necesita ciclos cortos, porque la muñeca tiene muy poca inercia (A6: 0,0003 kg·m²) y a 100 Hz oscilaría. La salida se **satura** en el esfuerzo máximo de cada eje (119; 105,9; 54,3; 11,8; 12,3 y 6,9 N·m, los `effort` del URDF de KUKA) y la parte integral usa `conditional_integration` como anti-windup: deja de integrar mientras la salida está saturada.
+
+**De dónde salen las ganancias.** Cada eje se diseñó como un sistema de segundo orden con amortiguamiento crítico, a partir de su inercia máxima *I* (calculada con las masas del URDF en las poses HOME, estirado y sobre los cubos):
+
+> **d = 2·√(p·I)**  (amortiguamiento crítico, con ωn = √(p/I))
+
+La ganancia `p` sale de la gravedad. Con solo `p`, el eje queda por debajo del objetivo en τ_gravedad / p; se pidió que ese error fuera menor que 0,5°, así que `p ≥ τ_gravedad / 0,0087 rad`. Los ejes que no cargan gravedad (A1 y A6) parten de una frecuencia natural de 25 y 60 rad/s. La parte `i` es chica: solo limpia el residuo.
+
+**Tabla 6.** Torque de gravedad en reposo (calculado con el URDF) y ganancias finales.
+
+| Eje | Torque de gravedad, estirado [N·m] | I máx [kg·m²] | p | i | d |
+|---|---|---|---|---|---|
+| A1 | 0 | 1,83 | 1150 | 0 | 92 |
+| A2 | 37,9 | 1,78 | 4400 | 1500 | 180 |
+| A3 | 12,0 | 0,352 | 1400 | 500 | 44 |
+| A4 | 0,3 | 0,0063 | 34 | 10 | 0,92 |
+| A5 | 0,6 | 0,0062 | 60 | 18 | 1,2 |
+| A6 | 0 | 0,00028 | 1,0 | 0 | 0,034 |
+
+El cálculo de la gravedad se comprobó contra la simulación: con el brazo estirado, el torque que entrega el PID es de −37,93 N·m en A2 y −11,95 N·m en A3, los mismos 37,9 y 12,0 calculados antes de escribir una línea de control. Es la prueba de que el modelo de masas del URDF y el del simulador coinciden.
+
+**Por qué no bastaban las ganancias de partida.** Con `i = 2·p` en todos los ejes, A1 a A3 se pasaban entre 10 y 13 % y tardaban más de 1 s en asentarse. Bajar la parte `i` redujo el sobrepaso pero alargó el asentamiento a unos 2 s, por la cola lenta de la integral: la parte `i` estaba haciendo el trabajo de sostener el peso. Subir `p` hasta que la gravedad sola dejara menos de 0,5° de error resolvió ambas cosas.
+
+**Controlador de trayectorias.** El `joint_trajectory_controller` recibe una trayectoria completa (puntos con su instante de llegada) y es el estándar cuando un planificador, como MoveIt, genera los movimientos. Aquí el operador mueve el brazo en tiempo real y `arm_commander` genera incrementos pequeños, así que no se usa (§10).
+
+**Figura 9.** Respuesta de cada eje a un escalón de 0,2 rad, medida en Gazebo, contra el control por posición de la entrega original. Las bandas grises marcan el ±2 % del escalón.
+
+![Respuesta al escalón](docs/img/escalon_pid.png)
+
+**Tabla 7.** Respuesta al escalón de 0,2 rad (criterio: sobrepaso < 10 %, asentamiento < 1 s, error final < 0,5°).
+
+| Eje | Sobrepaso (HOME / estirado) | Asentamiento (HOME / estirado) | Error final (HOME / estirado) |
+|---|---|---|---|
+| A1 | 0,0 % / 0,0 % | 0,30 s / 0,24 s | 0,00° / 0,00° |
+| A2 | 1,4 % / 4,8 % | 0,14 s / 0,19 s | 0,06° / 0,03° |
+| A3 | 0,8 % / 1,4 % | 0,10 s / 0,09 s | 0,03° / 0,03° |
+| A4 | 0,8 % / 0,8 % | 0,08 s / 0,09 s | 0,04° / 0,04° |
+| A5 | 0,6 % / 0,8 % | 0,06 s / 0,06 s | 0,02° / 0,02° |
+| A6 | 0,0 % / 0,0 % | 0,08 s / 0,10 s | 0,02° / 0,02° |
+
+Los seis ejes cumplen el criterio, y la respuesta es de 2 a 5 veces más rápida que con el control por posición de Gazebo (0,38 s de asentamiento en todos los ejes). También se probó realimentar posición y velocidad (`reference_and_state_interfaces: ["position", "velocity"]`): la respuesta es prácticamente idéntica, así que se dejó solo la posición, como en el ejemplo de clases. El torque en reposo no vibra: su desviación estándar es 0 en los seis ejes.
 
 ### 5.7 Nodos propios: arm_commander y keyboard_teleop
 
-`arm_controller` necesita recibir **siempre los 6 ángulos juntos**. Si el joystick y el teclado publicaran directo al controlador, cada uno sobrescribiría lo que mandó el otro. `arm_commander` guarda el vector objetivo completo y lo actualiza con las dos fuentes.
+`pid_controller` necesita recibir **siempre los 6 ángulos de referencia juntos**, en un solo mensaje `MultiDOFCommand`. Si el joystick y el teclado publicaran directo al controlador, cada uno sobrescribiría lo que mandó el otro. `arm_commander` guarda el vector objetivo completo y lo actualiza con las dos fuentes.
 
-**Tabla 6.** Quién mueve cada eje.
+**Tabla 8.** Quién mueve cada eje.
 
 | Entrada | Eje | Modo | Sentido positivo (convención KUKA) |
 |----------------|-------|----------|---------------------------------|
@@ -314,7 +359,7 @@ El plugin de hardware `gz_ros2_control/GazeboSimSystem` lee y escribe las juntas
 
 La lógica numérica vive en `arm_logic.py`, sin dependencias de ROS, para probar cada fórmula con tests unitarios.
 
-**Figura 9.** Comando de `arm_commander` y posición medida en Gazebo durante el ciclo: A1 con el joystick (X = +1 durante 2 s), A3, A6 y A5 con el teclado, y vuelta a HOME con `h`. La curva medida sigue al comando con un retraso corto; en los saltos del teclado la diferencia máxima fue de 6,4° y se cierra en menos de un segundo.
+**Figura 10.** Referencia que `arm_commander` manda al PID y posición medida en Gazebo durante el ciclo: A1 con el joystick (X = +1 durante 2 s), A3, A6 y A5 con el teclado, y vuelta a HOME con `h`. La posición medida sigue a la referencia con una diferencia máxima de 4,2° en A1 (la rampa del joystick) y de unos 2,9° en los saltos del teclado, y se cierra en una fracción de segundo. Cuando A3 se mueve, A5 oscila menos de 1° por acoplamiento.
 
 ![Respuesta articular](docs/img/grafico_respuesta_articular.png)
 
@@ -344,7 +389,7 @@ ros2 topic pub -r 20 /kr4/joystick sensor_msgs/msg/Joy "{axes: [1.0, 0.0], butto
 ros2 launch kr4_bringup bringup_launch.py
 ```
 
-**Tabla 7.** Argumentos de `bringup_launch.py`.
+**Tabla 9.** Argumentos de `bringup_launch.py`.
 
 | Argumento | Valor por defecto | Descripción |
 |---|---|---|
@@ -428,7 +473,7 @@ Si no se quiere compilar el agente, `agent:=docker` usa la imagen oficial `micro
 ### 6.5 Pruebas
 
 ```bash
-colcon test && colcon test-result --verbose       # 46 tests
+colcon test && colcon test-result --verbose       # 51 tests
 python3 scripts/integration_test.py              # con la simulación en marcha
 ./scripts/clean_room_test.sh                     # PC limpio con Docker (10 a 15 min)
 ./scripts/make_release.sh                        # genera cesar_olivares_2026_2.zip
@@ -440,28 +485,31 @@ python3 scripts/integration_test.py              # con la simulación en marcha
 
 ### 7.1 Pruebas automáticas
 
-**Tabla 8.** Resultados de las pruebas (1 de diciembre de 2026).
+**Tabla 10.** Resultados de las pruebas con el control PID (2 de diciembre de 2026).
 
 | Prueba | Qué comprueba | Resultado |
 |---|---|---|
-| `colcon test` | 46 tests: lógica de control, consistencia entre URDF y YAML, modelo contra la hoja de datos, estilo (flake8, pep257, copyright) | 46 de 46, 0 fallas |
+| `colcon test` | 51 tests: lógica de control, consistencia entre URDF y YAML, modelo contra la hoja de datos, estilo (flake8, pep257, copyright) | 51 de 51, 0 fallas |
 | `test_robot_model.py` | Rangos de los 6 ejes, altura del pedestal, TCP en HOME, alcance, pinza, sensores | Pasa |
 | `scripts/integration_test.py` | 6 pasos con la simulación corriendo: teclado, joystick, zona muerta, saturación y HOME | Los 6 pasos coinciden |
-| Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep`, `colcon build`, `colcon test`, `bringup_launch.py` y la prueba de integración, desde el zip | Pasó completa |
+| `scripts/prueba_escalon.py` | Escalón de 0,2 rad en cada eje, desde HOME y con el brazo estirado | Sobrepaso ≤ 4,8 %, asentamiento ≤ 0,30 s, error final ≤ 0,06° (Tabla 7) |
+| `scripts/prueba_sostener_pid.py` | El PID sostiene el brazo contra la gravedad, 60 s en HOME y 20 s estirado | 0,00° de desvío; torque igual al de gravedad calculado |
+| `scripts/probar_alcance.py` | Los 3 objetos de la mesa, con la referencia en rampa | 15 puntos a menos de 0,3°; cubo rojo intacto |
+| Prueba en un PC limpio (Docker, `ros:jazzy`) | `rosdep`, `colcon build`, `colcon test`, `bringup_launch.py` y la prueba de integración, desde el zip | Pasó completa: 51 tests, 3 controladores activos, 6 pasos de integración |
 
 ### 7.2 Estabilidad en HOME
 
-El robot arrancó en HOME y se mantuvo 60 s sin moverse: en 5.646 mensajes de `/joint_states`, los 6 ejes se desviaron 0,0°. Los tres controladores quedaron activos.
+El robot arrancó en HOME y se mantuvo 60 s sin moverse, sin que se le mandara ninguna referencia: en 59.972 mensajes de `/joint_states` a 1 kHz, los 6 ejes se desviaron 0,00°. Con la referencia HOME mandada explícitamente, el desvío máximo de la ventana fue de 0,09° en A2 y 0,17° en A3 por la cola de la integral, y con el brazo estirado (el peor caso de gravedad) el error medio de los últimos 5 s fue de 0,000° en los 6 ejes. Los tres controladores quedaron activos.
 
 ### 7.3 Sensores
 
-En el PC de desarrollo la cámara publicó a 14,7 Hz (pedida 15) y la IMU a 97,8 Hz (pedida 100). En el contenedor de la prueba en limpio, sin GPU, bajaron a 13,3 Hz y 85,8 Hz: la simulación corre más lenta que el tiempo real y la prueba de integración mide en tiempo simulado por esa razón (§8.5).
+En el PC de desarrollo la cámara publicó a 14,5 Hz (pedida 15) y la IMU a 98,3 Hz (pedida 100), con el lazo de control a 1 kHz y un factor de tiempo real de 0,99. En el contenedor de la prueba en limpio, sin GPU, bajaron a 12,6 Hz y 99,2 Hz: la simulación corre más lenta que el tiempo real y la prueba de integración mide en tiempo simulado por esa razón (§8.5).
 
 ### 7.4 Alcance de la mesa
 
 Con cinemática inversa numérica, los tres objetos se alcanzan con la pinza apuntando hacia abajo y dentro de los límites de los ejes:
 
-**Tabla 9.** Poses para llegar a cada objeto (pinza hacia abajo, dedos alineados con el eje Y).
+**Tabla 11.** Poses para llegar a cada objeto (pinza hacia abajo, dedos alineados con el eje Y).
 
 | Objeto | Posición [m] | A1 | A2 | A3 | A4 | A5 | A6 |
 |------------|---------------|-------|-------|-------|----|-------|-------|
@@ -469,11 +517,13 @@ Con cinemática inversa numérica, los tres objetos se alcanzan con la pinza apu
 | Cilindro azul | (0,30; −0,18; 0,58) | 31,0° | −26,1° | 103,1° | 0° | 13,0° | 31,0° |
 | Cubo verde | (0,40; 0,28; 0,57) | −35,0° | −10,9° | 63,6° | 0° | 37,2° | −35,0° |
 
-En Gazebo, el brazo llegó al cubo rojo con 0,0° de error y sin moverlo. Las bajadas al cubo verde y al cilindro azul quedaron bloqueadas por contacto (2,6° y 4,9° de error); el verde está girado 29° y no cabe entre los dedos. Se anota en §10.
+En Gazebo, con la referencia en **rampa de 2 s** entre poses (los 6 ejes avanzan juntos), los 15 puntos del recorrido de los tres objetos quedan a menos de 0,3° de lo pedido, y el **cubo rojo no se mueve** (0,0 mm). El cubo verde, que está girado 29° y no cabe limpio entre los dedos, se desplaza 7,6 mm, y el cilindro azul termina a 220 mm de su lugar: hay contacto en la bajada y rueda fuera de la mesa. No se investigó qué parte de la pinza lo golpea. Se anota en §10.
+
+Con la referencia **en salto**, en cambio, el cubo rojo se movía 56,6 mm al subir: cada eje llega a su ritmo (la muñeca, con su PID, es mucho más rápida que el hombro), la pinza se inclina antes de subir y arrastra el cubo (§8.9).
 
 ### 7.5 Control con teclado y joystick
 
-La Figura 9 muestra la respuesta medida. La prueba de integración compara, paso a paso, lo medido en `/joint_states` con lo esperado:
+La Figura 10 muestra la respuesta medida. La prueba de integración compara, paso a paso, lo medido en `/joint_states` con lo esperado:
 
 1. Estado inicial: HOME, pinza cerrada.
 2. Teclado: 6 × `w`, 4 × `r`, 3 × `t`, 3 × `e` y `a` → A3 +0,30 rad, A4 +0,20, A5 +0,15, A6 +0,15 y pinza en 0,025 m.
@@ -491,11 +541,11 @@ El rango del paso 3 existe porque el nodo integra entre 2,0 y 2,2 s según cuán
 ### 8.1 Gazebo no encontraba las mallas de KUKA
 **Síntoma.** El URDF pide `package://kr4_description/meshes/...` y Gazebo no sabe resolver `package://`. **Decisión.** El launch agrega la carpeta que contiene `kr4_description/` a `GZ_SIM_RESOURCE_PATH`. Se descartó un *environment hook* de colcon porque obliga a recordar un paso extra al ejecutar y el launch lo resuelve solo.
 
-### 8.2 El brazo caía a la pose estirada al arrancar
-**Síntoma.** El robot partía en HOME pero se iba a la pose con todo en 0. **Causa.** Solo el estado inicial valía HOME; el comando inicial valía 0. **Solución.** `initial_value` en ambas interfaces (§5.6) y un test que comprueba que el HOME de `teleop.yaml` coincide con ese valor.
+### 8.2 El brazo se iría a la pose estirada al arrancar
+**Síntoma (con el control por posición).** El robot partía en HOME pero se iba a la pose con todo en 0. **Causa.** Solo el estado inicial valía HOME; el comando inicial valía 0. **Solución en esa versión.** `initial_value` en ambas interfaces. **Con el PID** el problema desaparece de otra forma: el comando es un torque que parte en 0, y el `pid_controller` toma como referencia la posición medida al activarse (§5.6). Un test comprueba que el HOME de `teleop.yaml` coincide con el estado inicial de cada eje.
 
 ### 8.3 Los dedos de la pinza no se movían
-**Síntoma.** Al arrancar, la pinza ignoraba los comandos; si se movía el brazo, a veces se destrababan. **Causa.** El límite inferior de los dedos valía 0, igual que la posición cerrada, y en Gazebo (DART) una junta que parte exactamente sobre su límite queda trabada. Antes se sospechó la fricción de la junta; quitarla ayudó solo a uno de los dos dedos. **Solución.** Límite inferior de −2 mm; dos tests lo vigilan. El mismo principio explica los límites blandos de `arm_commander`.
+**Síntoma.** Al arrancar, la pinza ignoraba los comandos; si se movía el brazo, a veces se destrababan. **Causa.** El límite inferior de los dedos valía 0, igual que la posición cerrada, y en Gazebo (DART) una junta que parte exactamente sobre su límite queda trabada. Antes se sospechó la fricción de la junta; quitarla ayudó solo a uno de los dos dedos. **Solución.** Límite inferior de −2 mm; dos tests lo vigilan. El mismo principio explica los límites blandos de `arm_commander`. Con el PID apareció la otra mitad del problema: A6 acelera mucho más rápido que con el control por posición y empuja los dedos a lo largo de su eje; con un amortiguamiento de 0,5 N·s/m se iban contra el tope de 30 mm y la junta se trababa (la prueba de integración medía 0,030 m en vez de 0,025 m). Con 10 N·s/m los dedos no se mueven y la pinza sigue abriéndose en 0,25 s sin pasarse; un test vigila el valor.
 
 ### 8.4 La IMU no tenía dónde apoyarse
 Las mallas de KUKA son una pieza por eje, sin superficies planas para el sensor. La IMU se montó en la base de la pinza, que gira con A6. Mide el movimiento de la herramienta, que es lo útil para un brazo.
@@ -503,8 +553,8 @@ Las mallas de KUKA son una pieza por eje, sin superficies planas para el sensor.
 ### 8.5 La prueba del joystick fallaba en el contenedor
 En la prueba en limpio, A1 avanzó 0,95 rad en vez de 1,00 a 1,10. Sin GPU la simulación corre más lenta que el tiempo real y la prueba medía los 2 s con el reloj del PC. Ahora usa `use_sim_time`, igual que `arm_commander`.
 
-### 8.6 Controlador de posición simple en vez de trayectorias
-Se eligió `JointGroupPositionController` (§5.6). Se descartó el JTC porque no hay un planificador que entregue trayectorias.
+### 8.6 PID por esfuerzo en vez de control por posición
+La primera entrega usaba `JointGroupPositionController` y dejaba que el plugin de Gazebo cerrara el lazo con un control proporcional interno. Es lo que haría el controlador del fabricante en un KUKA real, pero el profesor pidió un controlador con PID, como el ejemplo de clases (`open_ws`). Se pasó el brazo a interfaz de esfuerzo con un `pid_controller` de 6 ejes (§5.6). El costo: hubo que calcular la gravedad y las inercias de cada eje para dar ganancias de partida, sintonizar los seis ejes y subir el lazo a 1 kHz. A cambio, el control es explícito, con ganancias que se pueden defender con números, y responde de 2 a 5 veces más rápido. Se descartó el `joint_trajectory_controller` porque no hay un planificador que entregue trayectorias.
 
 ### 8.7 Un solo grado de libertad para la pinza, sin `mimic`
 DART no implementa restricciones `mimic`. Bullet Featherstone sí, pero no entrega la velocidad de los links y la IMU mediría velocidad angular 0. Se priorizó la IMU: los dos dedos son dos juntas que reciben siempre el mismo valor.
@@ -512,11 +562,14 @@ DART no implementa restricciones `mimic`. Bullet Featherstone sí, pero no entre
 ### 8.8 De Octavius al KR 4 R600
 Octavius quedó marcado con el tag de git `octavius-final` y se eliminó de la carpeta. Del control se reutilizó casi todo, porque `arm_logic.py` ya leía las juntas desde el YAML y los límites desde el URDF; cambió el HOME, que ahora es el de KUKA.
 
+### 8.9 La referencia en salto arrastraba los objetos
+**Síntoma.** Al probar el alcance con el PID, el cubo rojo se movía 56,6 mm al subir la pinza, y las bajadas al cubo verde y al cilindro azul quedaban con 2,8° y 7,8° de error. **Causa.** Se mandaba la referencia de la pose siguiente de golpe: cada eje la alcanza a su ritmo, y la muñeca (poca inercia, ganancias altas) llega mucho antes que el hombro. La pinza se inclina antes de subir y arrastra lo que tiene cerca. **Solución.** Mandar la referencia en **rampa de 2 s**, con los 6 ejes avanzando juntos. Con eso todos los puntos llegan a menos de 0,3° y el cubo rojo queda intacto. `arm_commander` ya trabaja así: el joystick integra velocidad y el HOME avanza a 0,8 rad/s. Este hallazgo corrige una conclusión anterior: las bajadas no estaban «bloqueadas» solo por geometría.
+
 ---
 
 ## 9. Solución de problemas frecuentes
 
-**Tabla 10.** Problemas frecuentes.
+**Tabla 12.** Problemas frecuentes.
 
 | Síntoma | Causa / solución |
 |---|---|
@@ -525,6 +578,11 @@ Octavius quedó marcado con el tag de git `octavius-final` y se eliminó de la c
 | La cámara publica a menos de 15 Hz | La simulación corre más lenta que el tiempo real (sin GPU dedicada). No afecta al control |
 | `ros2 topic echo` dice *does not appear to be published yet* justo después de lanzar | El *daemon* de la CLI de ROS 2 aún no descubre el tópico: esperar unos segundos |
 | Los dedos de la pinza no responden | El límite inferior debe quedar bajo la posición cerrada (§8.3) |
+| Los dedos de la pinza se van al tope cuando el brazo se mueve rápido | Falta amortiguamiento en las juntas de los dedos: 10 N·s/m (§8.3) |
+| El brazo no responde a una referencia que se publica una sola vez | Un publicador recién creado tarda en conectarse con `pid_controller` y los primeros mensajes se pierden: publicar de forma continua (`arm_commander` lo hace a 50 Hz) |
+| La pinza arrastra o tumba objetos al moverse entre poses | Mandar la referencia en rampa (los 6 ejes juntos) y no de golpe (§8.9) |
+| `pid_controller` avisa que el anti-windup `legacy` está obsoleto | Usar `antiwindup_strategy: conditional_integration` en cada eje (ya está en `controllers.yaml`) |
+| Una prueba da datos vacíos o de otro robot | Hay otra simulación en el mismo `ROS_DOMAIN_ID`: usar un dominio propio (`export ROS_DOMAIN_ID=42`) |
 | `No se encontró el paquete micro_ros_agent` | Falta `source ~/microros_ws/install/local_setup.bash`, o usar `agent:=docker` |
 | `Permission denied` en el puerto serial | `sudo usermod -aG dialout $USER` y volver a iniciar sesión |
 | El LED de la ESP32 sigue parpadeando | Puerto equivocado (`serial_port:=...`) o Monitor Serie abierto |
@@ -542,13 +600,13 @@ Octavius quedó marcado con el tag de git `octavius-final` y se eliminó de la c
 - **La ESP32 real.** La prueba se hizo con un joystick simulado que publica el mismo mensaje. Las 15 pruebas con la placa están en [`docs/pruebas_hardware.md`](docs/pruebas_hardware.md), pendientes de ejecutar. El firmware cambió de nombre y de tópico sin recompilarse en este PC (no hay `arduino-cli`); en Octavius compiló sin errores y el cambio es solo de nombres.
 - **El teclado en una terminal real.** `keyboard_teleop` necesita una terminal interactiva. Se probó `arm_commander` con los mismos mensajes `Joy` y la traducción de teclas con tests unitarios.
 - **Capturas de Gazebo y RViz.** No se pudieron capturar las ventanas en el PC de desarrollo; las figuras 2, 4 y 6 son renders del URDF.
-- **Dos bajadas bloqueadas.** El cubo verde (girado 29°) no cabe entre los dedos y la causa del bloqueo con el cilindro azul no se determinó.
+- **El cubo verde y el cilindro azul.** Con la referencia en rampa la pinza llega a los dos, pero el cubo verde (girado 29°) no cabe limpio entre los dedos y se desplaza 7,6 mm, y el cilindro azul termina a 220 mm de su lugar. No se investigó qué parte de la pinza lo golpea.
 
-**Lo que el proyecto no hace.** No planifica trayectorias, no corre un movimiento PTP a las velocidades del robot real, no planifica con MoveIt y no agarra objetos: la pinza se cierra sobre un cubo sin fricción calibrada.
+**Lo que el proyecto no hace.** No planifica trayectorias (las poses se alcanzan con rampas lineales en el espacio de las articulaciones, no con una trayectoria planificada), no corre un movimiento PTP a las velocidades del robot real, no planifica con MoveIt y no agarra objetos: la pinza se cierra sobre un cubo sin fricción calibrada. Las ganancias del PID están sintonizadas para este brazo con su pinza (0,33 kg); con otra carga habría que revisarlas.
 
-**Conclusión.** El brazo real de KUKA se integró sin modificar su modelo, y el control del curso funcionó con cambios acotados: casi todo el código de Octavius sirvió, salvo la pose HOME. Los problemas más caros no estaban en el código propio sino en detalles de Gazebo: las rutas de las mallas, el comando inicial y el límite de los dedos.
+**Conclusión.** El brazo real de KUKA se integró sin modificar su modelo, y el control del curso funcionó con cambios acotados: casi todo el código de Octavius sirvió, salvo la pose HOME. El control por PID exigió más trabajo: la gravedad y las inercias de cada eje se calcularon a partir del URDF y el cálculo coincidió con lo que mide el simulador, y la sintonía mostró que el error no estaba en la parte integral sino en no tener bastante ganancia proporcional contra la gravedad. Los problemas más caros no estaban en el código propio sino en detalles de Gazebo: las rutas de las mallas, el límite de los dedos y su amortiguamiento.
 
-**Trabajo futuro.** Cerrar las pruebas con la ESP32, planificar movimientos con MoveIt y un `joint_trajectory_controller`, con configuración propia, una demostración de pick and place con PTP sincronizado, y reutilizar `kr4_description` en la interfaz visual del otro ramo.
+**Trabajo futuro.** Cerrar las pruebas con la ESP32, planificar movimientos con MoveIt y un `joint_trajectory_controller` sobre el mismo esquema de torque, con configuración propia, compensación de gravedad explícita en vez de apoyarse en la parte integral, una demostración de pick and place con PTP sincronizado, y reutilizar `kr4_description` en la interfaz visual del otro ramo.
 
 ---
 
@@ -594,7 +652,8 @@ Octavius quedó marcado con el tag de git `octavius-final` y se eliminó de la c
 Evaluacion_1/
 ├── README.md                         guía rápida: instalar, compilar, ejecutar
 ├── DOCUMENTACION.md                  este documento (editable)
-├── PLAN_KR4.md                       plan por fases y resultado de cada una
+├── PLAN_KR4.md                       plan por fases del brazo y resultado de cada una
+├── PLAN_PID.md                       plan por fases del control PID y su resultado
 ├── PLAN_DE_TRABAJO.md                plan del brazo anterior (Octavius), solo registro
 ├── src/
 │   ├── kr4_description/              ament_cmake: el modelo
@@ -614,8 +673,9 @@ Evaluacion_1/
 │       └── test/                     tests unitarios, de consistencia y del modelo
 ├── firmware/kr4_joystick/            ESP32 + micro-ROS
 ├── referencias_kuka/                 URDF y mallas de KUKA sin modificar, con ORIGEN.md
-├── scripts/                          integration_test.py, clean_room_test.sh,
-│                                     make_release.sh
+├── scripts/                          integration_test.py, prueba_escalon.py,
+│                                     prueba_sostener_pid.py, probar_alcance.py,
+│                                     figuras_ciclo.py, clean_room_test.sh, make_release.sh
 ├── docs/                             img/, tutorial/ (PDF y DOCX), circuito_joystick.md,
 │                                     pruebas_hardware.md, evidencia/
 └── presentacion/                     presentación Beamer (PDF y fuentes)

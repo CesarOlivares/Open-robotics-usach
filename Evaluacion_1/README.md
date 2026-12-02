@@ -2,7 +2,7 @@
 
 Simulación en **ROS 2 Jazzy y Gazebo Harmonic** del brazo industrial KUKA KR 4 R600, sobre su pedestal y junto a su controlador KR C5 micro. Se maneja con teclado y con un joystick conectado a una ESP32 por micro-ROS. Evaluación 1 de *Open Robotics* (USACH, 2° semestre 2026), de Cesar Olivares Lavalovich.
 
-La pauta pedía un robot real de la industria sobre su plataforma. KUKA publica el URDF de este robot, sin pedestal, herramienta ni sensores. Este proyecto usa **solo ese URDF**, sin modificarlo, para crear la descripción del robot, y agrega por su cuenta la plataforma, una pinza de dos dedos, una cámara y una IMU, `ros2_control`, el mundo de Gazebo y los nodos de manejo. No usa ningún paquete de KUKA para ROS 2.
+La pauta pedía un robot real de la industria sobre su plataforma. KUKA publica el URDF de este robot, sin pedestal, herramienta ni sensores. Este proyecto usa **solo ese URDF**, sin modificarlo, para crear la descripción del robot, y agrega por su cuenta la plataforma, una pinza de dos dedos, una cámara y una IMU, `ros2_control` con un **PID por eje** que manda torque a las articulaciones, el mundo de Gazebo y los nodos de manejo. No usa ningún paquete de KUKA para ROS 2.
 
 ![El KR 4 R600 sobre su pedestal](docs/img/modelo_home.png)
 
@@ -63,7 +63,7 @@ Evaluacion_1/
 └── PLAN_KR4.md             plan por fases y resultado de cada una
 ```
 
-Un comando de usuario viaja así: una tecla o el joystick llegan a `arm_commander` como `sensor_msgs/Joy`; el nodo calcula los 6 ángulos objetivo, respeta los límites y los publica en `/arm_controller/commands`; `ros2_control` los aplica dentro de Gazebo. El diagrama completo está en [DOCUMENTACION.md §4](DOCUMENTACION.md#4-entorno-y-arquitectura-del-sistema).
+Un comando de usuario viaja así: una tecla o el joystick llegan a `arm_commander` como `sensor_msgs/Joy`; el nodo calcula los 6 ángulos objetivo, respeta los límites y los publica como referencia en `/pid_controller/reference`; el `pid_controller` de `ros2_control` compara esa referencia con el ángulo medido de cada eje y calcula un torque, que Gazebo aplica a la articulación. El diagrama completo está en [DOCUMENTACION.md §4](DOCUMENTACION.md#4-entorno-y-arquitectura-del-sistema).
 
 ## Parámetros principales
 
@@ -79,20 +79,36 @@ Se editan en `src/kr4_bringup/config/teleop.yaml`, sin recompilar el firmware.
 | `home_pose` | (0, −90°, +90°, 0, 0, 0) | rad | Pose a la que vuelve la tecla `h` |
 | `home_velocity` | 0,8 | rad/s | Velocidad de vuelta al HOME |
 
+## Control PID de las articulaciones
+
+El brazo (A1 a A6) se controla por **esfuerzo**: un `pid_controller` calcula, para cada eje, el torque a partir del error entre la referencia y la posición medida. Las ganancias están en `src/kr4_bringup/config/controllers.yaml`, con su cálculo explicado en el mismo archivo, y la saturación coincide con el esfuerzo máximo de cada eje del URDF de KUKA.
+
+| Eje | p | i | d |
+|---|---|---|---|
+| A1 | 1150 | 0 | 92 |
+| A2 | 4400 | 1500 | 180 |
+| A3 | 1400 | 500 | 44 |
+| A4 | 34 | 10 | 0,92 |
+| A5 | 60 | 18 | 1,2 |
+| A6 | 1,0 | 0 | 0,034 |
+
+Con un escalón de 0,2 rad, los seis ejes se asientan en menos de 0,30 s, con sobrepaso máximo de 4,8 % y error final menor que 0,06° (detalle en [DOCUMENTACION.md §5.6](DOCUMENTACION.md#56-ros2_control-interfaces-controladores-y-pid)). Para volver a medirlo, con la simulación en marcha y sin `arm_commander`: `python3 scripts/prueba_escalon.py --modo pid`. La pinza sigue con control de posición. El plan de trabajo está en [`PLAN_PID.md`](PLAN_PID.md).
+
 ## Pruebas
 
 ```bash
-colcon test && colcon test-result --verbose     # 46 tests
+colcon test && colcon test-result --verbose     # 51 tests
 python3 scripts/integration_test.py             # con la simulación en marcha
 ./scripts/clean_room_test.sh                    # PC limpio con Docker (10 a 15 min)
 ```
 
-La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip de entrega y sigue estos pasos. Su último resultado, con 46 tests y los 6 pasos de integración, está en [`docs/evidencia/`](docs/evidencia/prueba_en_limpio_2026-12-02.log).
+La prueba en limpio parte de `ros:jazzy` sin nada instalado, descomprime el zip de entrega y sigue estos pasos. Su último resultado, con 51 tests y los 6 pasos de integración, está en [`docs/evidencia/`](docs/evidencia/prueba_en_limpio_pid_2026-12-02.log).
 
 ## Limitaciones
 
 - La prueba con la **ESP32 real** está pendiente: hasta ahora se probó con un joystick simulado que publica el mismo mensaje ([`docs/pruebas_hardware.md`](docs/pruebas_hardware.md)).
-- El robot no planifica trayectorias ni agarra objetos. Las bajadas de la pinza al cubo verde y al cilindro azul quedan bloqueadas por contacto.
+- El robot no planifica trayectorias ni agarra objetos. Con la referencia en rampa llega a los tres objetos de la mesa, pero el cubo verde (girado 29°) y el cilindro azul se desplazan al bajar la pinza; el cubo rojo queda intacto.
+- Las ganancias del PID están sintonizadas para este brazo con su pinza de 0,33 kg; con otra carga hay que revisarlas.
 - El pedestal, la pinza y los sensores son diseño propio; el repositorio de KUKA no los incluye.
 
 ## Créditos y licencia

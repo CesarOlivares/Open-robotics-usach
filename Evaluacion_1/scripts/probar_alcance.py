@@ -25,7 +25,7 @@ controladores):
 
 Para cada objeto va HOME → sobre el objeto → a la altura del objeto → sobre el
 objeto → HOME. Las poses salen de cinemática inversa numérica (pinza hacia
-abajo, dedos alineados con el eje Y, ver DOCUMENTACION.md, tabla 9). En cada
+abajo, dedos alineados con el eje Y, ver DOCUMENTACION.md, tabla 11). En cada
 punto compara el ángulo medido con el pedido, y al final lee la posición de
 los objetos con `gz topic`: si cambió, la pinza lo tocó.
 

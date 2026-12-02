@@ -9,6 +9,8 @@
 | Robot | KUKA KR 4 R600 (familia KR AGILUS), sobre pedestal con controlador KR C5 micro |
 | Fecha del plan | 1 dic 2026 |
 
+> **Actualización del control (2 dic 2026).** El profesor pidió que las articulaciones del brazo tengan PID. El control pasó de posición a un `pid_controller` por esfuerzo; el plan y los resultados están en [`PLAN_PID.md`](PLAN_PID.md). Las fases 3 a 6 de este documento describen el control por posición de la primera entrega: sus mediciones se conservan como línea base.
+
 ## Por qué cambia la Evaluación 1
 
 El profesor pidió que el brazo sea **un modelo real de la industria, montado sobre su plataforma**. Octavius era un diseño propio, así que no cumple. Se reemplaza por el KUKA KR 4 R600. Es el mismo brazo que se usa en otro ramo para la interfaz visual, y KUKA publica su modelo oficial para ROS 2 Jazzy.

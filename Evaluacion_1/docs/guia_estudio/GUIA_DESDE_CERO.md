@@ -15,7 +15,7 @@ Esta guía es para quien se perdió en la base y quiere entender el proyecto sin
 5. [Gazebo: el robot con física](#5-gazebo-el-robot-con-física)
 6. [El bridge: el traductor entre Gazebo y ROS](#6-el-bridge-el-traductor-entre-gazebo-y-ros)
 7. [ros2_control: para qué sirven los controladores](#7-ros2_control-para-qué-sirven-los-controladores)
-8. [PID: qué es, y qué tiene (y qué no) nuestro proyecto](#8-pid-qué-es-y-qué-tiene-y-qué-no-nuestro-proyecto)
+8. [PID: qué es y cómo lo usa nuestro proyecto](#8-pid-qué-es-y-cómo-lo-usa-nuestro-proyecto)
 9. [Nuestros nodos, el launch y micro-ROS](#9-nuestros-nodos-el-launch-y-micro-ros)
 10. [Resumen de una página](#10-resumen-de-una-página)
 11. [Preguntas que puede hacer el profesor](#11-preguntas-que-puede-hacer-el-profesor)
@@ -292,7 +292,7 @@ Además, un robot real y uno simulado se mandan de formas muy distintas (otro ha
 
 - **Abajo, el hardware**: el motor real, o el simulador. Se le llama *hardware interface*. En nuestro caso, `gz_ros2_control/GazeboSimSystem`, que "habla" con Gazebo.
 - **Arriba, los controladores**: la lógica de control, que no sabe si abajo hay un robot real o simulado.
-- **En medio, el `controller_manager`**: el gerente. Carga controladores, los activa y los hace correr cada 10 ms (100 Hz).
+- **En medio, el `controller_manager`**: el gerente. Carga controladores, los activa y los hace correr cada 1 ms (1000 Hz).
 
 ```
  tu nodo ──► CONTROLADOR ──► [ interfaces de comando ] ──► HARDWARE (Gazebo o motor real)
@@ -321,14 +321,14 @@ Se definen en `config/controllers.yaml`:
 | Controlador | Qué hace |
 |---|---|
 | `joint_state_broadcaster` | **Lee** las interfaces de estado y las publica en `/joint_states`. No mueve nada |
-| `arm_controller` | Recibe 6 ángulos y los pone en las interfaces de comando de `joint_1` a `joint_6` |
-| `gripper_controller` | Lo mismo para los dos dedos de la pinza |
+| `pid_controller` | **Un PID por eje** para `joint_1` a `joint_6`: compara la referencia con el ángulo medido y escribe un **torque** en cada junta (capítulo 8) |
+| `gripper_controller` | Para los dos dedos de la pinza: copia la apertura pedida a la interfaz de posición |
 
-`arm_controller` y `gripper_controller` son del tipo `position_controllers/JointGroupPositionController`. Lo que publicas es lo que se aplica: **no calculan nada propio**, solo copian.
+`gripper_controller` es del tipo `position_controllers/JointGroupPositionController`: lo que publicas es lo que se aplica, no calcula nada. `pid_controller`, en cambio, **sí calcula**: es el que tiene el PID.
 
-**Por qué un controlador necesita los 6 ángulos juntos.** `arm_controller` recibe un solo mensaje con los 6 valores. Si el teclado mandara solo A3, no sabría qué hacer con los otros cinco. Por eso existe `arm_commander` (capítulo 9): guarda los 6 ángulos y los manda siempre completos.
+**Por qué un controlador necesita los 6 ángulos juntos.** `pid_controller` recibe un solo mensaje (`MultiDOFCommand`) con los 6 valores de referencia. Si el teclado mandara solo A3, no sabría qué hacer con los otros cinco. Por eso existe `arm_commander` (capítulo 9): guarda los 6 ángulos y los manda siempre completos, por el tópico `/pid_controller/reference`.
 
-**Cómo se activan.** Un nodo llamado `spawner` le pide al `controller_manager` que cargue y active cada uno. En el launch, el orden se fuerza: primero el robot, luego `joint_state_broadcaster` y después los dos controladores.
+**Cómo se activan.** Un nodo llamado `spawner` le pide al `controller_manager` que cargue y active cada uno. En el launch se activan los tres juntos, justo cuando el robot ya existe en Gazebo.
 
 ```bash
 ros2 control list_controllers         # deben aparecer los tres como "active"
@@ -337,7 +337,7 @@ ros2 control list_hardware_interfaces # qué interfaces hay y cuáles están "cl
 
 ---
 
-## 8. PID: qué es, y qué tiene (y qué no) nuestro proyecto
+## 8. PID: qué es y cómo lo usa nuestro proyecto
 
 ### 8.1 Qué es un PID, con la ducha
 
@@ -355,44 +355,58 @@ En fórmula, con *error* = objetivo − medido:
 
 ### 8.2 Dos formas de controlar una articulación
 
-| | Interfaz de **posición** (lo nuestro) | Interfaz de **esfuerzo** (el ejemplo de clases) |
+| | Interfaz de **posición** (la pinza, y la primera entrega) | Interfaz de **esfuerzo** (el brazo, y el ejemplo de clases) |
 |---|---|---|
 | Tú mandas | un ángulo | un torque |
 | Quién cierra el lazo | el **simulador** (en un robot real, el controlador del fabricante, el KR C5 micro) | **tu controlador** de ROS, con un PID |
 | Controlador de ROS | `JointGroupPositionController` (solo copia) | `pid_controller/PidController` (calcula el torque) |
 | Dificultad | Baja | Alta: hay que sintonizar y compensar la gravedad |
 
-### 8.3 ¿Nuestro controlador tiene PID? Respuesta honesta
+### 8.3 ¿Nuestro controlador tiene PID? Sí: el del brazo
 
-**Los controladores de ROS 2 de nuestro proyecto no tienen PID.** `arm_controller` y `gripper_controller` solo copian el ángulo a la interfaz de posición. El lazo lo cierra el **plugin de Gazebo** (`gz_ros2_control`), que trae un control **proporcional** interno (tiene un parámetro llamado `position_proportional_gain`). No es un PID completo y no lo configuramos nosotros.
+**El brazo (A1 a A6) se controla con un PID**, igual que el ejemplo de clases. La primera entrega no lo tenía: mandaba ángulos a la interfaz de posición y dejaba que el plugin de Gazebo cerrara el lazo con un control proporcional interno. El profesor pidió el PID y se cambió. Ahora:
 
-Por qué se hizo así: en un robot KUKA real, **el lazo de posición lo cierra el controlador del fabricante** (el KR C5 micro), no ROS. Mandar posiciones es lo que hace un programa externo a un KUKA. Además era lo más simple de explicar y de mantener estable. Está justificado en `DOCUMENTACION.md` §5.6.
+1. **Cada articulación del brazo se manda por esfuerzo.** En `ros2_control.xacro`, el comando de `joint_1` a `joint_6` es `effort`: Gazebo solo aplica el torque que se le pide, y nada más.
+2. **Un `pid_controller` calcula ese torque.** En `controllers.yaml`, un solo controlador de tipo `pid_controller/PidController` lleva los 6 ejes (`dof_names`) y las ganancias `p`, `i`, `d` de cada uno. Corre a 1000 veces por segundo.
+3. **`arm_commander` ya no manda ángulos al motor, sino una *referencia* al PID.** Publica los 6 ángulos objetivo en `/pid_controller/reference`, y el PID se encarga del resto.
 
-**Pero el profesor dijo que el controlador debe tener PID**, y el ejemplo de clases (`open_ws/arm_robot_controller`) lo hace de la otra forma:
-
-```yaml
-pid_controller:
-  type: pid_controller/PidController
-  ...
-    command_interface: effort            # manda torque
-    reference_and_state_interfaces: ["position"]
-    gains:
-      joint_1: {p: 100.0, i: 0.01, d: 10.0, i_clamp_min: -0.5, i_clamp_max: 0.5}
+```
+tecla "w" → arm_commander → referencia (ángulo objetivo) → PID → torque → Gazebo mueve el eje
+                                                              ▲                    │
+                                                              └── ángulo medido ◄──┘
 ```
 
-Es decir: interfaz de **esfuerzo** en el URDF y un `PidController` con ganancias `p`, `i`, `d` en el YAML. **Eso es lo que nuestro proyecto no tiene hoy.**
+**La pinza no tiene PID**: sigue con control de posición. Es un mecanismo de dos dedos de 30 g, y el pedido era para las articulaciones del brazo.
 
-### 8.4 Qué habría que hacer para cumplirlo
+### 8.4 De dónde salen las ganancias
 
-1. En `ros2_control.xacro`, cambiar la interfaz de comando de cada junta de `position` a `effort`.
-2. En `controllers.yaml`, agregar un `pid_controller/PidController` con las seis articulaciones y sus ganancias.
-3. **Sintonizar** las ganancias de cada eje (el hombro y el codo cargan casi todo el peso del brazo, la muñeca casi nada) y probar que el brazo se mantiene en HOME contra la gravedad.
-4. Adaptar `arm_commander` para publicar la **referencia** al PID en vez de comandar posiciones.
-5. Actualizar tests, documentación y repetir la prueba en limpio.
+Se podrían haber copiado las de clases (`p = 100, i = 0,01, d = 10`), pero esas son para un brazo de dos ejes y con ellas el hombro estirado se quedaría 22° por debajo del objetivo. Se calcularon:
 
-Es un cambio real, no un detalle: toca el modelo, el control y los tests, y hay riesgo de que el brazo oscile o se caiga hasta que quede sintonizado. Está pendiente de decidir contigo.
+- **Cada eje es distinto.** El hombro (A2) carga casi 40 N·m de gravedad y su inercia es de 1,8 kg·m²; la muñeca (A6) carga nada y tiene 0,0003 kg·m². Una misma ganancia no sirve para los seis.
+- **La gravedad fija la `p`.** Con solo `p`, el eje queda por debajo del objetivo en *torque de gravedad ÷ p*. Se pidió que ese error fuera menor que 0,5°, y eso da `p` mínima: 4400 para A2, 1400 para A3.
+- **La `d` frena.** Se calcula como `2·√(p·I)`, el amortiguamiento justo para no oscilar ni arrastrarse (amortiguamiento crítico).
+- **La `i` es chica.** Solo limpia el error que queda. En A1 y A6, que no cargan gravedad, es 0.
 
----
+Un descubrimiento en el camino: con una `i` grande, el brazo se **pasaba** del objetivo, y bajarla lo hacía **lento** para asentarse. El problema era que la parte `i` estaba cargando el peso del brazo. Cuando `p` pasó a hacer ese trabajo, `i` pudo ser pequeña y desaparecieron los dos problemas.
+
+Resultado, con un salto de 0,2 rad en cada eje: asentamiento de a lo más 0,30 s, sobrepaso de a lo más 4,8 % y error final menor que 0,06°. La tabla completa está en `DOCUMENTACION.md` §5.6.
+
+![Respuesta al escalón](../img/escalon_pid.png)
+
+*Figura 3. Cada eje responde a un salto de 0,2 rad. El PID (naranja y azul) llega al objetivo mucho más rápido que el control por posición de la primera entrega (gris). Las curvas se montan en 100 %, que es el objetivo.*
+
+### 8.5 Cosas que pasan cuando el control es de verdad
+
+Al pasar a PID aparecieron problemas que el control por posición escondía:
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| El cubo se movía al subir la pinza | Se mandaba la pose siguiente **de golpe**: la muñeca (liviana) llega antes que el hombro y la pinza se inclina | Mandar la referencia **en rampa**: los 6 ejes avanzan juntos durante 2 s |
+| Un dedo de la pinza medía 0,030 m en vez de 0,025 m | Con el brazo más rápido, A6 empujaba los dedos contra el tope y la junta se trababa | Amortiguamiento de los dedos de 0,5 a 10 N·s/m |
+| El brazo no recibía la referencia | Un publicador recién creado tarda en conectarse con el controlador y los primeros mensajes se pierden | Publicar de forma continua (`arm_commander` lo hace a 50 Hz) |
+| Aviso de `legacy anti-windup` obsoleto | El anti-windup por defecto se retira en la próxima versión | `antiwindup_strategy: conditional_integration` |
+
+**Anti-windup**, en una frase: si el motor ya está dando el torque máximo y el error sigue grande, la parte `i` seguiría sumando sin que sirva de nada y después daría un tirón. El anti-windup la deja de sumar mientras la salida está saturada.
 
 ## 9. Nuestros nodos, el launch y micro-ROS
 
@@ -452,7 +466,7 @@ Estado honesto: se probó **sin la placa**, publicando a mano el mismo mensaje. 
 | ¿Qué es `ros2_control`? | El estándar que separa el hardware (motor o simulador) de los controladores |
 | ¿Qué hace un controlador? | Recibe una orden y la convierte en comandos para las articulaciones |
 | ¿Qué es un PID? | Un cálculo que corrige según el error actual (P), acumulado (I) y su velocidad de cambio (D) |
-| ¿Tiene PID nuestro proyecto? | **No en ROS.** El lazo lo cierra el plugin de Gazebo (control proporcional). El ejemplo de clases usa `PidController` con interfaz de esfuerzo |
+| ¿Tiene PID nuestro proyecto? | **Sí, el brazo.** Un `pid_controller` de 6 ejes calcula el torque de cada junta (interfaz de esfuerzo), como en clases. La pinza sigue con control de posición |
 | ¿Para qué es `arm_commander`? | Para juntar teclado y joystick y entregar los 6 ángulos completos al controlador |
 | ¿Para qué es micro-ROS? | Para que una ESP32 publique el joystick como un nodo de ROS 2 |
 
@@ -473,16 +487,22 @@ Gazebo y los controladores siguen vivos, porque `ros2_control` corre dentro de G
 Las pide como `package://kr4_description/...`, que Gazebo no entiende. El launch agrega la carpeta del paquete a `GZ_SIM_RESOURCE_PATH`.
 
 **¿Por qué el brazo caía al arrancar?**
-Solo el estado inicial valía HOME, y el comando inicial valía 0. Ahora `initial_value` está en las dos interfaces.
+Solo el estado inicial valía HOME, y el comando inicial valía 0. Con el PID, el comando es un torque que parte en 0 y el `pid_controller` toma como referencia la posición medida al activarse, así que sostiene lo que encuentra.
 
 **¿Por qué no usaron `joint_trajectory_controller`?**
-Recibe trayectorias completas con tiempos, útil con un planificador como MoveIt. Aquí el operador mueve el brazo en tiempo real y `arm_commander` ya genera incrementos pequeños.
+Recibe trayectorias completas con tiempos, útil con un planificador como MoveIt. Aquí el operador mueve el brazo en tiempo real y `arm_commander` ya genera incrementos pequeños; el PID los sigue.
 
 **¿Qué es el HOME de KUKA y por qué parten ahí?**
 Es la pose A1 = 0°, A2 = −90°, A3 = +90°, A4 = A5 = A6 = 0°. Con todo en 0 el brazo queda estirado en horizontal, que no es una pose útil.
 
-**¿Su controlador tiene PID?** *(la pregunta del momento)*
-Respuesta honesta: los controladores de ROS no; el lazo lo cierra el plugin de Gazebo con un control proporcional, como haría el controlador del fabricante en un KUKA real. El ejemplo de clases usa `pid_controller/PidController` con interfaz de esfuerzo, y eso se puede agregar: hay que cambiar la interfaz a `effort`, agregar el controlador con sus ganancias y sintonizarlas. Mejor llegar con la decisión tomada que con la excusa.
+**¿Su controlador tiene PID?**
+Sí. El brazo usa un `pid_controller` de ros2_controllers con interfaz de esfuerzo, un PID por eje, y `arm_commander` le manda la referencia por `/pid_controller/reference`, como el ejemplo de clases. Las ganancias no se copiaron: se calcularon con la gravedad y la inercia de cada eje (por ejemplo, A2 necesita `p = 4400` porque carga 38 N·m) y se comprobó con un escalón de 0,2 rad que cada eje se asienta en menos de 0,30 s. La pinza, en cambio, sigue por posición.
+
+**¿Cómo eligieron las ganancias?**
+Se partió del modelo de segundo orden de cada eje: `d = 2·√(p·I)` para no oscilar, y `p` suficiente para que la gravedad sola deje menos de 0,5° de error. La parte `i` quedó chica. Se midió con el simulador y el torque que entrega el PID coincidió con el calculado (37,93 contra 37,9 N·m en el hombro).
+
+**¿Por qué el PID está a 1000 Hz y no a 100?**
+Mandar torque a un eje liviano exige ciclos cortos: la muñeca tiene una inercia de 0,0003 kg·m² y a 100 Hz oscilaría.
 
 ---
 
@@ -513,7 +533,10 @@ Respuesta honesta: los controladores de ROS no; el lazo lo cierra el plugin de G
 | **Controlador** | Lógica que convierte una orden en comandos para las articulaciones |
 | **`controller_manager`** | Gerente que carga y ejecuta los controladores |
 | **Interfaz de comando / de estado** | Lo que se manda / lo que se lee de una articulación |
-| **PID** | Control por error actual, acumulado y su variación |
+| **PID** | Control por error actual (P), acumulado (I) y su variación (D). Aquí calcula el torque de cada eje |
+| **Referencia** | El ángulo objetivo que se le entrega al PID |
+| **Anti-windup** | Dejar de acumular la parte I mientras el motor está al máximo |
+| **Rampa** | Referencia que avanza de a poco, con todos los ejes a la vez, en vez de saltar |
 | **Torque (`effort`)** | Fuerza de giro que aplica un motor |
 | **Launch file** | Script que arranca varios nodos con parámetros |
 | **micro-ROS** | ROS 2 para microcontroladores, con un agente en el PC |

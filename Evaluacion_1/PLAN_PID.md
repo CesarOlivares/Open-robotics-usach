@@ -227,7 +227,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - **Corrección a lo anotado en `PLAN_KR4.md`:** las bajadas al cubo verde y al cilindro azul que se daban por «bloqueadas por contacto» (2,6° y 4,9° de error) se debían en parte a esa referencia en salto. Con rampa llegan a menos de 0,3°.
   - **Lo que sigue sin resolverse:** el cubo verde se desplaza 7,6 mm (está girado 29° y no cabe limpio entre los dedos) y el cilindro azul termina a 220 mm de su lugar. En el cilindro hay contacto en la bajada y rueda fuera de la mesa; no se investigó qué parte de la pinza lo golpea, porque la pauta solo pide el cubo rojo. Queda para la demostración de pick and place.
 
-### Fase 5: Documentación y presentación
+### Fase 5: Documentación y presentación 🟡 (documentación lista; falta la presentación)
 
 - **`DOCUMENTACION.md`:**
   - §5.6, ros2_control: interfaz de esfuerzo, `pid_controller`, la tabla de ganancias y la fórmula del PID con las unidades de cada término.
@@ -238,6 +238,13 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
 - **Presentación:** las láminas de control pasan a mostrar el lazo PID, las ganancias y la respuesta medida.
 - Regenerar el tutorial y la guía (PDF y DOCX) y la presentación.
 - **Hecho cuando:** ningún documento dice que el proyecto no tiene PID.
+- **Resultado de la documentación (2 dic 2026):**
+  - `DOCUMENTACION.md`: §4 (flujo del comando con la referencia y el torque), §5.6 reescrita (interfaz de esfuerzo, `pid_controller`, fórmula, de dónde salen las ganancias, Tabla 5 de ganancias, historia de la sintonía, escalón antes y después), §5.7, §7 (tests: 51; HOME 60 s a 1 kHz; sensores; alcance con rampa), §8 (8.2, 8.3, 8.6 y la nueva 8.9), tabla de problemas, límites y trabajo futuro. Las tablas y figuras se renumeraron.
+  - **Figuras regeneradas con el PID:** grafo de nodos (con `pid_controller` y `/pid_controller/reference`), respuesta articular medida y IMU. La figura de respuesta ya no dice 6,4° de retraso: con el PID la diferencia máxima entre referencia y medido es de 4,2° (la rampa del joystick) y unos 2,9° en los saltos del teclado. Nuevo: `docs/img/escalon_pid.png`. Para regenerarlas: `scripts/figuras_ciclo.py`.
+  - `README.md`: sección del control PID con la tabla de ganancias y el resultado; 51 tests; limitaciones al día.
+  - `docs/guia_estudio/GUIA_DESDE_CERO.md`: el capítulo 8 pasó de «qué tiene (y qué no)» a «cómo lo usa nuestro proyecto», con el diseño de las ganancias y los problemas que aparecieron; también el capítulo 7, el resumen, las preguntas del profesor y el glosario.
+  - `PLAN_KR4.md` lleva un aviso al inicio que remite a este plan.
+- **Pendiente de la fase 5:** las láminas de control de la presentación (`presentacion/frames.tex`) siguen mostrando el control por posición y el `arm_controller`.
 
 ### Fase 6: Nueva entrega
 

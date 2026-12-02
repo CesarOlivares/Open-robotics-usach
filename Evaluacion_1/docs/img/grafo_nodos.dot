@@ -1,0 +1,23 @@
+digraph G {
+  rankdir=LR; nodesep=0.35; ranksep=0.6; bgcolor="white";
+  node [fontname="Helvetica", fontsize=11, style=filled, shape=box, margin="0.12,0.06"];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+  kb [label="keyboard_teleop\n(terminal)", fillcolor="#dbe4f2", color="#002F6C"];
+  esp [label="ESP32 + joystick\n(micro-ROS)", fillcolor="#dbe4f2", color="#002F6C"];
+  agent [label="micro_ros_agent", fillcolor="#dbe4f2", color="#002F6C"];
+  cmdr [label="arm_commander", fillcolor="#fde3c7", color="#EA7600", penwidth=2];
+  cm [label="controller_manager\n(dentro de Gazebo, 1 kHz)\npid_controller (brazo, torque)\ngripper_controller (pinza)\njoint_state_broadcaster", fillcolor="#dbe4f2", color="#002F6C"];
+  gz [label="Gazebo Harmonic\n(KR 4 R600, cámara, IMU)", fillcolor="#e6e6e6", color="#777777"];
+  br [label="ros_gz_bridge", fillcolor="#dbe4f2", color="#002F6C"];
+  rsp [label="robot_state_publisher", fillcolor="#dbe4f2", color="#002F6C"];
+  rviz [label="RViz", fillcolor="#dbe4f2", color="#002F6C"];
+  node [shape=ellipse, style=filled, fillcolor="#f4f4f4", color="#999999", fontsize=9];
+  tk [label="/kr4/keyboard"]; tj [label="/kr4/joystick"];
+  ta [label="/pid_controller/reference"]; tg [label="/gripper_controller/commands"];
+  tjs [label="/joint_states"]; tcam [label="/kr4/camera/image"]; timu [label="/kr4/imu"]; tclk [label="/clock"]; ttf [label="/tf"];
+  kb -> tk -> cmdr; esp -> agent -> tj -> cmdr;
+  cmdr -> ta -> cm; cmdr -> tg -> cm;
+  cm -> tjs; tjs -> cmdr; tjs -> rsp; rsp -> ttf -> rviz;
+  gz -> br; br -> tcam -> rviz; br -> timu; br -> tclk;
+  cm -> gz [dir=both, label="comando: torque (brazo)\nposición (pinza)\nestado: posición y velocidad", style=dashed];
+}
