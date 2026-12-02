@@ -96,7 +96,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
 - **Qué muestra la línea base:** los seis ejes responden **idénticos**: una subida suave sin sobrepaso y sin error final, pese a que A2 carga 3 veces el peso de A4. Es una respuesta ideal, que no depende de la carga: el plugin de Gazebo resuelve la posición por su cuenta. Con el PID esto cambia: la respuesta va a depender de la inercia y de la gravedad de cada eje, y habrá que sintonizarla. Los números de la Tabla 2 son el listón para comparar; el criterio de la fase 2 (sobrepaso < 10 %, asentamiento < 1 s, error < 0,5°) es menos exigente que esta respuesta ideal.
 - **Sin verificar:** el escalón se midió solo desde HOME. La fase 1 lo repite también con el brazo estirado, que es el peor caso de gravedad.
 
-### Fase 1: Interfaz de esfuerzo y PID que sostiene el brazo
+### Fase 1: Interfaz de esfuerzo y PID que sostiene el brazo ✅ (2 dic 2026)
 
 - **`ros2_control.xacro`:** `joint_1` a `joint_6` pasan a interfaz de comando `effort`, con estados `position`, `velocity` y `effort`. La pinza no cambia (D2). HOME se mantiene como `initial_value` del estado `position`.
 - **`controllers.yaml`:** se reemplaza `arm_controller` por `pid_controller` (6 ejes, `command_interface: effort`) y `update_rate` pasa a 1000 Hz (D5).
@@ -109,6 +109,31 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - El brazo arranca y **se mantiene en HOME 60 s** con menos de 1° de error en cada eje.
   - También se sostiene en la pose estirada, el peor caso de la Tabla 1.
   - `ros2 control list_controllers` muestra `pid_controller` activo.
+- **Resultado:**
+  - **Cambios:** `ros2_control.xacro` (macro `effort_joint`: comando `effort` en los 6 ejes, con HOME como valor inicial del estado `position`), `controllers.yaml` (`pid_controller` con las ganancias de abajo y `update_rate: 1000`) y `gazebo_launch.py` (un solo spawner para los tres controladores).
+  - **Ganancias de partida**, de un modelo de segundo orden con amortiguamiento crítico (`p = I·ωn²`, `d = 2·I·ωn`, `i = 2·p`) y la inercia máxima de cada eje en las poses HOME, estirado y sobre los cubos:
+
+    | Eje | I máx [kg·m²] | ωn [rad/s] | p | i | d |
+    |---|---|---|---|---|---|
+    | A1 | 1,83 | 25 | 1150 | 2300 | 92 |
+    | A2 | 1,78 | 25 | 1115 | 2230 | 89 |
+    | A3 | 0,352 | 30 | 317 | 634 | 21 |
+    | A4 | 0,0063 | 40 | 10 | 20 | 0,50 |
+    | A5 | 0,0062 | 40 | 10 | 20 | 0,49 |
+    | A6 | 0,00028 | 60 | 1,0 | 2 | 0,034 |
+
+    La salida se satura en el `effort` de cada eje (119; 105,9; 54,3; 11,8; 12,3; 6,9 N·m).
+  - **HOME 60 s:** 59.972 muestras de `/joint_states` a 1 kHz, con 0,00° de desvío en los 6 ejes.
+  - **Brazo estirado** (el peor caso): error de 0,000° en los 6 ejes. El torque que entrega el PID (A2 −37,93 N·m, A3 −11,95) coincide con el de gravedad calculado antes de escribir una línea de control (37,9 y 12,0): el modelo de la Tabla 1 era correcto.
+  - **Costo del lazo a 1 kHz:** factor de tiempo real de 0,99, cámara a 14,7 Hz e IMU a 98,0 Hz. La pinza sigue abriendo a 25 mm.
+  - **`pytest`:** 49 tests, 0 fallas. Tres nuevos: los ejes del brazo van por `effort` y la pinza por `position`, el PID tiene ganancias positivas en los seis ejes, y su saturación coincide con el `effort` del URDF.
+  - Evidencia en [`docs/evidencia/pid_fase1.txt`](docs/evidencia/pid_fase1.txt); scripts `scripts/prueba_sostener_pid.py` y `scripts/prueba_escalon.py`.
+- **Decisión D4 (arranque en pausa): no hizo falta.** Se midió en dos lanzamientos limpios y el brazo no cae: a los 6 ejes les faltan a lo más 0,005° respecto de HOME cuando el PID queda activo. `pid_controller` toma como referencia la posición medida al activarse, así que sostiene lo que encuentra. Con los tres controladores en un solo spawner, la espera es corta.
+- **Hallazgos para las fases siguientes:**
+  - La referencia hay que publicarla de forma continua: un publicador recién creado tarda más de 0,25 s en conectarse con el controlador y los primeros mensajes se pierden. `arm_commander` publica a 50 Hz, así que no le afecta.
+  - Con un salto de 90° (de HOME a estirado), la muñeca se desvía hasta 9° durante el transitorio por acoplamiento con los ejes grandes. Se afina en la fase 2.
+  - `pid_controller` avisa que el anti-windup `legacy` está obsoleto y se eliminará en Kilted. En la fase 2 se pasa a `back_calculation` o `conditional_integration`.
+- **Estado conocido:** `arm_commander` todavía publica en `/arm_controller/commands`, que ya no existe: con `bringup_launch.py` el teclado y el joystick **no mueven el brazo** hasta la fase 3, y `scripts/integration_test.py` falla por lo mismo. El brazo se sostiene y se puede comandar con `/pid_controller/reference`.
 
 ### Fase 2: Sintonía eje por eje
 

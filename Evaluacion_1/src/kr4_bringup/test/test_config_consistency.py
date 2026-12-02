@@ -79,8 +79,10 @@ def test_robot_has_six_axes_and_a_two_finger_gripper(limits, teleop):
 def test_controller_joints_exist_and_are_commandable(urdf_root, limits,
                                                      controllers):
     commandable = ros2_control_command_joints(urdf_root)
-    for name in ('arm_controller', 'gripper_controller'):
-        for joint in controllers[name]['ros__parameters']['joints']:
+    # pid_controller (brazo) nombra sus ejes en dof_names; la pinza, en joints
+    nombres = {'pid_controller': 'dof_names', 'gripper_controller': 'joints'}
+    for name, clave in nombres.items():
+        for joint in controllers[name]['ros__parameters'][clave]:
             assert joint in limits, f'{name}: {joint} no existe en el URDF'
             assert joint in commandable, \
                 f'{name}: {joint} no tiene command_interface en <ros2_control>'
@@ -88,9 +90,9 @@ def test_controller_joints_exist_and_are_commandable(urdf_root, limits,
 
 def test_teleop_arm_joints_match_controller_order(controllers, teleop):
     # arm_commander publica los ángulos en este orden: debe ser el mismo
-    # que espera arm_controller.
+    # que espera pid_controller.
     assert teleop['arm_joints'] == \
-        controllers['arm_controller']['ros__parameters']['joints']
+        controllers['pid_controller']['ros__parameters']['dof_names']
 
 
 def test_teleop_input_joints_are_arm_joints(teleop):
@@ -141,7 +143,8 @@ def test_home_pose_is_inside_the_soft_limits(limits, teleop):
 def test_home_pose_matches_the_initial_position_of_the_simulation(urdf_root, teleop):
     # El robot arranca en la pose que declara ros2_control.xacro; la tecla h
     # debe devolverlo exactamente ahí.
-    initial = {j.get('name'): float(j.find('command_interface/param').text)
+    # La posición inicial va en el ESTADO "position" (el comando es torque).
+    initial = {j.get('name'): float(j.find('state_interface[@name="position"]/param').text)
                for j in urdf_root.iter('joint')
                if j.find('command_interface') is not None}
     for joint, home in zip(teleop['arm_joints'], teleop['home_pose']):
@@ -159,3 +162,38 @@ def test_firmware_publishes_the_topic_the_commander_listens_to(teleop):
     with open(os.path.join(CONFIG_DIR, '..', 'kr4_bringup', 'arm_commander.py'),
               encoding='utf-8') as f:
         assert "'/kr4/joystick'" in f.read()
+
+
+def ros2_control_joints(urdf_root):
+    """Junta → interfaz de comando declarada en <ros2_control>."""
+    return {j.get('name'): j.find('command_interface').get('name')
+            for j in urdf_root.iter('joint')
+            if j.find('command_interface') is not None}
+
+
+def test_arm_joints_are_commanded_by_effort_and_gripper_by_position(urdf_root, teleop):
+    # El brazo se controla con un PID que manda torque; la pinza, por posición.
+    interfaces = ros2_control_joints(urdf_root)
+    for joint in teleop['arm_joints']:
+        assert interfaces[joint] == 'effort', f'{joint}: debe ser effort'
+    for joint in teleop['gripper_joints']:
+        assert interfaces[joint] == 'position', f'{joint}: debe ser position'
+
+
+def test_pid_has_positive_gains_for_every_arm_joint(controllers, teleop):
+    params = controllers['pid_controller']['ros__parameters']
+    assert params['command_interface'] == 'effort'
+    for joint in teleop['arm_joints']:
+        gains = params['gains'][joint]
+        assert gains['p'] > 0 and gains['i'] >= 0 and gains['d'] >= 0, joint
+
+
+def test_pid_output_is_clamped_to_the_urdf_effort_limit(urdf_root, controllers, teleop):
+    # Pedir más torque que el límite del motor no tiene sentido: la salida del
+    # PID se satura en el "effort" de cada eje (datos del KUKA).
+    esfuerzo = {j.get('name'): float(j.find('limit').get('effort'))
+                for j in urdf_root.findall('joint') if j.find('limit') is not None}
+    gains = controllers['pid_controller']['ros__parameters']['gains']
+    for joint in teleop['arm_joints']:
+        assert gains[joint]['u_clamp_max'] == pytest.approx(esfuerzo[joint], abs=0.05)
+        assert gains[joint]['u_clamp_min'] == pytest.approx(-esfuerzo[joint], abs=0.05)

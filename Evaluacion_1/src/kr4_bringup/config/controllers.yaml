@@ -8,35 +8,73 @@
 
 controller_manager:
   ros__parameters:
-    # Frecuencia del lazo de control [Hz]: cada 10 ms se leen las interfaces
+    # Frecuencia del lazo de control [Hz]: cada 1 ms se leen las interfaces
     # de estado, se ejecutan los controladores y se escriben los comandos.
-    update_rate: 100
+    # Un PID que manda torque necesita ciclos cortos: la muñeca tiene muy
+    # poca inercia (A6: 0,0003 kg·m²) y a 100 Hz oscilaría.
+    update_rate: 1000
 
     # Publica /joint_states con la posición y velocidad medidas de cada
     # articulación. robot_state_publisher lo usa para la TF y RViz.
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
-    # Brazo (ejes A1 a A6). Recibe en /arm_controller/commands un
-    # std_msgs/Float64MultiArray con 6 ángulos [rad], en el orden de "joints",
-    # y los copia tal cual a las interfaces de comando "position".
-    arm_controller:
-      type: position_controllers/JointGroupPositionController
+    # Brazo (ejes A1 a A6): un PID por eje. Compara la posición medida con la
+    # referencia y manda un TORQUE a cada articulación (interfaz de esfuerzo).
+    #   salida = p·error + i·∫error·dt + d·d(error)/dt        [N·m]
+    pid_controller:
+      type: pid_controller/PidController
 
-    # Pinza. Igual, con 2 valores: apertura de cada dedo [m].
-    # arm_commander manda siempre el mismo valor a ambos (un solo GDL).
+    # Pinza (2 dedos): control por posición, apertura de cada dedo [m].
     gripper_controller:
       type: position_controllers/JointGroupPositionController
 
-arm_controller:
+# ---------------------------------------------------------------------------
+# PID del brazo
+#
+# Referencia: tópico /pid_controller/reference (control_msgs/MultiDOFCommand,
+# con dof_names y values en rad).
+#
+# Ganancias de partida: cada eje se diseña como un sistema de segundo orden
+# con amortiguamiento crítico, a partir de su inercia máxima I (kg·m², medida
+# en las poses HOME, estirado y sobre los cubos) y de una frecuencia natural
+# ωn (rad/s):
+#
+#     p = I·ωn²        d = 2·I·ωn        i = 2·p   (tiempo integral 0,5 s)
+#
+#     eje   I máx    ωn     p       d       i
+#     A1    1,83     25     1150    92      2300
+#     A2    1,78     25     1115    89      2230
+#     A3    0,352    30     317     21      634
+#     A4    0,0063   40     10      0,50    20
+#     A5    0,0062   40     10      0,49    20
+#     A6    0,00028  60     1,0     0,034   2
+#
+# La parte I existe por la gravedad: sin ella, A2 estirado se quedaría
+# 37,9 / 1115 = 0,034 rad (1,9°) por debajo del objetivo.
+#
+# u_clamp: la salida se satura en el esfuerzo máximo de cada eje (límite
+# "effort" del URDF de KUKA: 119; 105,9; 54,3; 11,8; 12,3; 6,9 N·m).
+# i_clamp: tope de la parte integral, con el mismo valor.
+# ---------------------------------------------------------------------------
+pid_controller:
   ros__parameters:
-    joints:
+    dof_names:
       - joint_1
       - joint_2
       - joint_3
       - joint_4
       - joint_5
       - joint_6
+    command_interface: effort
+    reference_and_state_interfaces: ["position"]
+    gains:
+      joint_1: {p: 1150.0, i: 2300.0, d: 92.0, i_clamp_min: -119.0, i_clamp_max: 119.0, u_clamp_min: -119.0, u_clamp_max: 119.0}
+      joint_2: {p: 1115.0, i: 2230.0, d: 89.0, i_clamp_min: -105.9, i_clamp_max: 105.9, u_clamp_min: -105.9, u_clamp_max: 105.9}
+      joint_3: {p: 317.0, i: 634.0, d: 21.0, i_clamp_min: -54.3, i_clamp_max: 54.3, u_clamp_min: -54.3, u_clamp_max: 54.3}
+      joint_4: {p: 10.0, i: 20.0, d: 0.50, i_clamp_min: -11.8, i_clamp_max: 11.8, u_clamp_min: -11.8, u_clamp_max: 11.8}
+      joint_5: {p: 10.0, i: 20.0, d: 0.49, i_clamp_min: -12.3, i_clamp_max: 12.3, u_clamp_min: -12.3, u_clamp_max: 12.3}
+      joint_6: {p: 1.0, i: 2.0, d: 0.034, i_clamp_min: -6.9, i_clamp_max: 6.9, u_clamp_min: -6.9, u_clamp_max: 6.9}
 
 gripper_controller:
   ros__parameters:

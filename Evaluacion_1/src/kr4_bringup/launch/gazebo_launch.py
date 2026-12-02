@@ -21,8 +21,11 @@ Secuencia:
     3. ros_gz_sim create toma /robot_description y aparece el robot, con la
        base del pedestal en el piso. Al cargarse, el plugin gz_ros2_control levanta el
        controller_manager dentro de Gazebo.
-    4. Cuando create termina, se activa joint_state_broadcaster; cuando este
-       termina, arm_controller y gripper_controller. El orden se fuerza con
+    4. Cuando create termina, se activan juntos joint_state_broadcaster,
+       pid_controller (brazo, torque) y gripper_controller (pinza). Van en un
+       solo spawner: con interfaz de esfuerzo, mientras el PID no está
+       activo nadie sostiene el brazo y cae por su peso, así que se acorta
+       esa espera. El orden se fuerza con
        OnProcessExit para que nunca se intente activar un controlador antes
        de que exista el robot.
     5. ros_gz_bridge pasa /clock, la cámara y la IMU de Gazebo a ROS.
@@ -115,18 +118,15 @@ def generate_launch_description():
         output='screen',
     )
 
-    def spawner(controller):
-        """Nodo que carga y activa un controlador en el controller_manager."""
-        return Node(
-            package='controller_manager',
-            executable='spawner',
-            arguments=[controller, '--controller-manager', '/controller_manager'],
-            output='screen',
-        )
-
-    joint_state_broadcaster = spawner('joint_state_broadcaster')
-    arm_controller = spawner('arm_controller')
-    gripper_controller = spawner('gripper_controller')
+    # Los tres controladores en un solo spawner (ver el docstring, punto 4)
+    controladores = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['joint_state_broadcaster', 'pid_controller',
+                   'gripper_controller', '--controller-manager',
+                   '/controller_manager'],
+        output='screen',
+    )
 
     rviz = Node(
         package='rviz2',
@@ -154,13 +154,10 @@ def generate_launch_description():
         spawn_robot,
         bridge,
 
-        # Orden de activación: robot creado → broadcaster → controladores.
+        # Los controladores se activan cuando el robot ya existe en Gazebo.
         RegisterEventHandler(OnProcessExit(
             target_action=spawn_robot,
-            on_exit=[joint_state_broadcaster])),
-        RegisterEventHandler(OnProcessExit(
-            target_action=joint_state_broadcaster,
-            on_exit=[arm_controller, gripper_controller])),
+            on_exit=[controladores])),
 
         rviz,
     ])

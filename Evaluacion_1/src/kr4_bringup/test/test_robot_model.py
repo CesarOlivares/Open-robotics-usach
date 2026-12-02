@@ -167,12 +167,13 @@ def test_closed_gripper_is_not_on_the_joint_limit(urdf_root):
 
 
 def test_home_is_the_initial_value_of_every_commanded_joint(urdf_root):
-    # Si el comando inicial no es HOME, el brazo se va a otra pose al partir.
+    # El estado inicial de posición es donde Gazebo coloca la junta al crear
+    # el robot: debe ser HOME (el comando de los ejes es torque, parte en 0).
     initial = {}
     for joint in urdf_root.iter('joint'):
-        command = joint.find('command_interface')
-        if command is not None:
-            initial[joint.get('name')] = float(command.find('param').text)
+        if joint.find('command_interface') is not None:
+            estado = joint.find('state_interface[@name="position"]/param')
+            initial[joint.get('name')] = float(estado.text)
     for i, degrees in enumerate(HOME_DEG):
         assert initial[f'joint_{i + 1}'] == pytest.approx(math.radians(degrees),
                                                           abs=1e-6)

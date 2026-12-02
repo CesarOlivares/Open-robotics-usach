@@ -1,0 +1,14 @@
+PID fase 1 (2 dic 2026): resultados medidos en Gazebo, simulación sin arm_commander
+
+Mantener HOME 60 s (59.972 muestras de /joint_states a 1 kHz)
+  error medio últimos 5 s [°]   A1 0.000  A2 0.000  A3 0.002  A4 0.000  A5 0.003  A6 0.000
+  desvío máximo de la ventana   0.00 en los 6 ejes
+
+Brazo estirado (todo en 0), el peor caso de gravedad, 20 s
+  error medio últimos 5 s [°]   A1..A6 0.000
+  torque de salida del PID [N·m]  A2 -37.93  A3 -11.95  A4 -0.29  A5 -0.60
+  torque de gravedad calculado    A2  37.9   A3  12.0   A4   0.3   A5   0.6
+
+Arranque (2 lanzamientos): |q - HOME| a lo más 0.005° en los 6 ejes
+Factor de tiempo real a 1 kHz: 0.99
+Cámara 14.7 Hz, IMU 98.0 Hz; la pinza abre a 25 mm
