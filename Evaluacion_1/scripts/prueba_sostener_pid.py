@@ -18,6 +18,7 @@ Comprueba que el PID sostiene el brazo contra la gravedad.
 Con la simulación en marcha (gazebo_launch.py, sin arm_commander):
 
     python3 scripts/prueba_sostener_pid.py home      # HOME durante 60 s
+    python3 scripts/prueba_sostener_pid.py home_sin_ref  # recién lanzado, sin mandar referencia
     python3 scripts/prueba_sostener_pid.py estirado  # brazo estirado, 20 s
 
 Imprime el error medio de cada eje en los últimos 5 s y el desvío máximo de
@@ -44,14 +45,17 @@ def spin(sec):
 def ref(v):
     m=MultiDOFCommand(); m.dof_names=ARM; m.values=list(v); pub.publish(m)
 while now()==0: rclpy.spin_once(n,timeout_sec=0.1)
-def fase(nombre,objetivo,dur,publicar=True):
+def fase(nombre,objetivo,dur,publicar=True,asentar=0.0):
     rows.clear()
     if publicar:
         for _ in range(60): ref(objetivo); spin(0.05)
+    if asentar:
+        spin(asentar); rows.clear()
     spin(dur)
     a=np.array(rows); t=a[:,0]; q=a[:,1:]
     tail=q[t>t[-1]-5]
     print(f'{nombre}: {len(a)} muestras; error medio últimos 5 s [°] ' + ' '.join(f'A{i+1}:{math.degrees(abs(tail[:,i].mean()-objetivo[i])):.3f}' for i in range(6)) + '; desvío máximo en toda la ventana [°] ' + ' '.join(f'{math.degrees(np.abs(q[:,i]-objetivo[i]).max()):.2f}' for i in range(6)))
 mode=sys.argv[1]
-if mode=='home': fase('HOME 60 s (sin tocar la referencia)',HOME,60,publicar=False)
-else: fase('estirado (todo en 0), 20 s',[0]*6,20)
+if mode=='home': fase('HOME 60 s (tras mandar la referencia HOME y esperar 5 s)',HOME,60,asentar=5)
+elif mode=='home_sin_ref': fase('HOME 60 s (sin tocar la referencia: recién lanzado)',HOME,60,publicar=False)
+else: fase('estirado (todo en 0), 20 s',[0]*6,20,asentar=5)

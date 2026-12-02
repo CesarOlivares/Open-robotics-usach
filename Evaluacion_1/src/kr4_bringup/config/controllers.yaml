@@ -35,27 +35,34 @@ controller_manager:
 # Referencia: tópico /pid_controller/reference (control_msgs/MultiDOFCommand,
 # con dof_names y values en rad).
 #
-# Ganancias de partida: cada eje se diseña como un sistema de segundo orden
-# con amortiguamiento crítico, a partir de su inercia máxima I (kg·m², medida
-# en las poses HOME, estirado y sobre los cubos) y de una frecuencia natural
-# ωn (rad/s):
+# Ganancias (sintonizadas en la fase 2 con escalones de 0,2 rad, ver
+# docs/evidencia/escalon_pid.json): cada eje se diseña como un sistema de
+# segundo orden con amortiguamiento crítico y la inercia máxima I [kg·m²]
+# medida en las poses HOME, estirado y sobre los cubos:
 #
-#     p = I·ωn²        d = 2·I·ωn        i = 2·p   (tiempo integral 0,5 s)
+#     d = 2·√(p·I)          (amortiguamiento crítico: ωn = √(p/I))
 #
-#     eje   I máx    ωn     p       d       i
-#     A1    1,83     25     1150    92      2300
-#     A2    1,78     25     1115    89      2230
-#     A3    0,352    30     317     21      634
-#     A4    0,0063   40     10      0,50    20
-#     A5    0,0062   40     10      0,49    20
-#     A6    0,00028  60     1,0     0,034   2
+# La ganancia p sale de la gravedad. Con solo p, el eje queda por debajo del
+# objetivo en τ_gravedad / p. Se pide que ese error sea ≤ 0,5°, así que
+# p ≥ τ_gravedad / 0,0087 rad. Los ejes sin gravedad (A1 y A6) parten de
+# ωn = 25 y 60 rad/s.
 #
-# La parte I existe por la gravedad: sin ella, A2 estirado se quedaría
-# 37,9 / 1115 = 0,034 rad (1,9°) por debajo del objetivo.
+#     eje   τ grav.  I máx    ωn     p       d       i
+#     A1    0        1,83     25     1150    92      0
+#     A2    37,9     1,78     50     4400    180     1500
+#     A3    12,0     0,352    63     1400    44      500
+#     A4    0,3      0,0063   73     34      0,92    10
+#     A5    0,6      0,0062   98     60      1,2     18
+#     A6    0        0,00028  60     1,0     0,034   0
+#
+# La parte i es chica: solo limpia el residuo de la gravedad. Con una i
+# mayor (A2: 3500) el sobrepaso sube de 2 a 9 % y el asentamiento de 0,7 a 1,3 s.
 #
 # u_clamp: la salida se satura en el esfuerzo máximo de cada eje (límite
 # "effort" del URDF de KUKA: 119; 105,9; 54,3; 11,8; 12,3; 6,9 N·m).
 # i_clamp: tope de la parte integral, con el mismo valor.
+# antiwindup_strategy: conditional_integration deja de integrar mientras la
+# salida está saturada ("legacy", la de por defecto, está obsoleta).
 # ---------------------------------------------------------------------------
 pid_controller:
   ros__parameters:
@@ -69,12 +76,12 @@ pid_controller:
     command_interface: effort
     reference_and_state_interfaces: ["position"]
     gains:
-      joint_1: {p: 1150.0, i: 2300.0, d: 92.0, i_clamp_min: -119.0, i_clamp_max: 119.0, u_clamp_min: -119.0, u_clamp_max: 119.0}
-      joint_2: {p: 1115.0, i: 2230.0, d: 89.0, i_clamp_min: -105.9, i_clamp_max: 105.9, u_clamp_min: -105.9, u_clamp_max: 105.9}
-      joint_3: {p: 317.0, i: 634.0, d: 21.0, i_clamp_min: -54.3, i_clamp_max: 54.3, u_clamp_min: -54.3, u_clamp_max: 54.3}
-      joint_4: {p: 10.0, i: 20.0, d: 0.50, i_clamp_min: -11.8, i_clamp_max: 11.8, u_clamp_min: -11.8, u_clamp_max: 11.8}
-      joint_5: {p: 10.0, i: 20.0, d: 0.49, i_clamp_min: -12.3, i_clamp_max: 12.3, u_clamp_min: -12.3, u_clamp_max: 12.3}
-      joint_6: {p: 1.0, i: 2.0, d: 0.034, i_clamp_min: -6.9, i_clamp_max: 6.9, u_clamp_min: -6.9, u_clamp_max: 6.9}
+      joint_1: {p: 1150.0, i: 0.0, d: 92.0, i_clamp_min: -119.0, i_clamp_max: 119.0, u_clamp_min: -119.0, u_clamp_max: 119.0, antiwindup_strategy: conditional_integration}
+      joint_2: {p: 4400.0, i: 1500.0, d: 180.0, i_clamp_min: -105.9, i_clamp_max: 105.9, u_clamp_min: -105.9, u_clamp_max: 105.9, antiwindup_strategy: conditional_integration}
+      joint_3: {p: 1400.0, i: 500.0, d: 44.0, i_clamp_min: -54.3, i_clamp_max: 54.3, u_clamp_min: -54.3, u_clamp_max: 54.3, antiwindup_strategy: conditional_integration}
+      joint_4: {p: 34.0, i: 10.0, d: 0.92, i_clamp_min: -11.8, i_clamp_max: 11.8, u_clamp_min: -11.8, u_clamp_max: 11.8, antiwindup_strategy: conditional_integration}
+      joint_5: {p: 60.0, i: 18.0, d: 1.2, i_clamp_min: -12.3, i_clamp_max: 12.3, u_clamp_min: -12.3, u_clamp_max: 12.3, antiwindup_strategy: conditional_integration}
+      joint_6: {p: 1.0, i: 0.0, d: 0.034, i_clamp_min: -6.9, i_clamp_max: 6.9, u_clamp_min: -6.9, u_clamp_max: 6.9, antiwindup_strategy: conditional_integration}
 
 gripper_controller:
   ros__parameters:

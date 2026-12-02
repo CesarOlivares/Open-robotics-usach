@@ -135,7 +135,7 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - `pid_controller` avisa que el anti-windup `legacy` está obsoleto y se eliminará en Kilted. En la fase 2 se pasa a `back_calculation` o `conditional_integration`.
 - **Estado conocido:** `arm_commander` todavía publica en `/arm_controller/commands`, que ya no existe: con `bringup_launch.py` el teclado y el joystick **no mueven el brazo** hasta la fase 3, y `scripts/integration_test.py` falla por lo mismo. El brazo se sostiene y se puede comandar con `/pid_controller/reference`.
 
-### Fase 2: Sintonía eje por eje
+### Fase 2: Sintonía eje por eje ✅ (2 dic 2026)
 
 - Con `prueba_escalon.py`, ajustar las ganancias de cada eje: subir P hasta la rapidez deseada, D para quitar oscilación e I con su límite (`i_clamp`) para el error final.
 - Probar D3 (`["position", "velocity"]`) y quedarse con la que dé mejor respuesta.
@@ -145,6 +145,46 @@ Cada fase termina con una verificación concreta y un commit en `main`. El tag `
   - error final menor que 0,5°;
   - sin oscilación sostenida.
 - **Hecho cuando:** la tabla final de ganancias y métricas cumple el criterio en los 6 ejes, y hay un gráfico de la respuesta al escalón de cada eje.
+- **Resultado:** las ganancias se ajustaron en caliente con `ros2 param set` sobre `/pid_controller` (los parámetros `gains.*` son dinámicos) y `prueba_escalon.py --modo pid`, y la tabla final quedó en `controllers.yaml`.
+
+  **Cómo se llegó a ellas:**
+  1. **Ganancias de partida de la fase 1** (`i = 2·p`): sobrepaso de 10 a 13 % y asentamiento de 1,0 a 1,2 s en A1, A2 y A3. No cumplían.
+  2. **Bajar la parte I** (`i = p`): el sobrepaso bajó a 7 a 10 %, pero el asentamiento subió a 1,6 a 2,0 s, por la cola lenta de la integral. Tampoco servía.
+  3. **Cambiar el origen del problema:** la parte I era la que arreglaba la gravedad. En vez de apoyarse en ella, se subió `p` hasta que la gravedad sola dejara menos de 0,5° de error (`p ≥ τ_gravedad / 0,0087 rad`) y se dejó una `i` chica para el residuo. A1 y A6, que no cargan gravedad, quedaron sin `i`. Con eso, todos los ejes cumplen.
+  4. **Una `i` mayor empeora:** en A2 con `i = 3500` el sobrepaso sube de 2 a 9 % y el asentamiento de 0,7 a 1,3 s, así que se descartó.
+
+  **Tabla 3.** Ganancias finales (`d = 2·√(p·I)`, amortiguamiento crítico).
+
+  | Eje | Torque de gravedad [N·m] | I máx [kg·m²] | p | i | d |
+  |---|---|---|---|---|---|
+  | A1 | 0 | 1,83 | 1150 | 0 | 92 |
+  | A2 | 37,9 | 1,78 | 4400 | 1500 | 180 |
+  | A3 | 12,0 | 0,352 | 1400 | 500 | 44 |
+  | A4 | 0,3 | 0,0063 | 34 | 10 | 0,92 |
+  | A5 | 0,6 | 0,0062 | 60 | 18 | 1,2 |
+  | A6 | 0 | 0,00028 | 1,0 | 0 | 0,034 |
+
+  **Tabla 4.** Respuesta a un escalón de 0,2 rad, medida en Gazebo (criterio: sobrepaso < 10 %, asentamiento < 1 s, error final < 0,5°).
+
+  | Eje | Sobrepaso (HOME / estirado) | Asentamiento (HOME / estirado) | Error final (HOME / estirado) | ¿Cumple? |
+  |---|---|---|---|---|
+  | A1 | 0,0 % / 0,0 % | 0,30 s / 0,24 s | 0,00° / 0,00° | Sí |
+  | A2 | 1,4 % / 4,8 % | 0,14 s / 0,19 s | 0,06° / 0,03° | Sí |
+  | A3 | 0,8 % / 1,4 % | 0,10 s / 0,09 s | 0,03° / 0,03° | Sí |
+  | A4 | 0,8 % / 0,8 % | 0,08 s / 0,09 s | 0,04° / 0,04° | Sí |
+  | A5 | 0,6 % / 0,8 % | 0,06 s / 0,06 s | 0,02° / 0,02° | Sí |
+  | A6 | 0,0 % / 0,0 % | 0,08 s / 0,10 s | 0,02° / 0,02° | Sí |
+
+  Datos y curvas en `docs/evidencia/escalon_pid.json` (desde HOME) y `escalon_pid_estirado.json`; gráfico contra la línea base en `docs/img/escalon_pid.png`. Con el PID, la respuesta es de 2 a 5 veces más rápida que con el control por posición de Gazebo (Tabla 2 de la fase 0).
+- **Otras verificaciones con las ganancias finales:**
+  - Lanzamiento limpio, sin mandar referencia: 0,00° de desvío durante 60 s.
+  - HOME y brazo estirado, con la referencia mandada: desvío máximo de 0,09° (A2) y 0,17° (A3) en 60 s, por la cola de la integral.
+  - Sin vibración: la desviación estándar del torque en reposo es 0 en los 6 ejes.
+  - El aviso de anti-windup obsoleto ya no aparece: se usa `conditional_integration`.
+  - 49 tests, 0 fallas.
+- **Decisión D3: se queda con `["position"]`.** Se probó `["position", "velocity"]` con velocidad de referencia 0 y la respuesta es prácticamente idéntica (diferencias de 0,1 punto en el sobrepaso). No aporta nada y exige que `arm_commander` mande también `values_dot`.
+- **Límite de la prueba:** un escalón grande (0,8 rad) en A2 deja un error final de 0,47° y un asentamiento de 2 s, porque la cola de la integral es lenta cuando el brazo cambia mucho de postura. Está dentro del criterio de error, pero se anota. Un escalón de +0,8 rad desde estirado no es válido: A2 llega a +0,698 rad (+40°) y el objetivo excede su límite.
+- **Hallazgo del entorno:** durante una medición, otra simulación en el mismo PC (el hexápodo de otro proyecto, con `legs_controller`) apareció en el mismo `ROS_DOMAIN_ID` y dejó vacía una prueba. Las mediciones finales se repitieron con `export ROS_DOMAIN_ID=42`. Para volver a medir sin sorpresas, conviene usar un dominio propio.
 
 ### Fase 3: `arm_commander` manda referencias al PID
 
