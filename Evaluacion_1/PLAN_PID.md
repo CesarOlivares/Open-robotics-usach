@@ -68,12 +68,33 @@ Hay margen de sobra en el peor caso, pero la Tabla 1 trae dos consecuencias para
 
 Cada fase termina con una verificación concreta y un commit en `main`. El tag `entrega-evaluacion-1` queda intacto como respaldo.
 
-### Fase 0: Preparación y línea base
+### Fase 0: Preparación y línea base ✅ (2 dic 2026)
 
 - Confirmar D1 a D6.
 - Medir el control actual (posición) con un **escalón** de 0,2 rad en cada eje: sobrepaso, tiempo de asentamiento y error final. Es la referencia para comparar.
 - Crear `scripts/prueba_escalon.py`. Manda un escalón por eje, graba `/joint_states` y calcula esas tres métricas. Sirve tanto para la línea base como para sintonizar.
 - **Hecho cuando:** existe la tabla de la línea base y el script la reproduce.
+- **Resultado:** `scripts/prueba_escalon.py` manda un escalón de 0,2 rad en cada eje desde HOME, con la simulación en marcha y sin `arm_commander`, y mide en tiempo simulado. Para volver a medirla:
+
+  ```bash
+  ros2 launch kr4_bringup gazebo_launch.py headless:=true use_rviz:=false
+  python3 scripts/prueba_escalon.py --salida docs/evidencia/escalon_posicion.json
+  ```
+
+  **Tabla 2.** Línea base con control por posición (entrega original).
+
+  | Eje | Sobrepaso | Asentamiento (±2 %) | Error final | Subida 10–90 % |
+  |---|---|---|---|---|
+  | A1 | 0,0 % | 0,38 s | 0,00° | 0,21 s |
+  | A2 | 0,0 % | 0,39 s | 0,00° | 0,21 s |
+  | A3 | 0,0 % | 0,38 s | 0,00° | 0,21 s |
+  | A4 | 0,0 % | 0,38 s | 0,00° | 0,21 s |
+  | A5 | 0,0 % | 0,38 s | 0,00° | 0,21 s |
+  | A6 | 0,0 % | 0,38 s | 0,00° | 0,20 s |
+
+  Datos y curvas en [`docs/evidencia/escalon_posicion.json`](docs/evidencia/escalon_posicion.json); gráfico en `docs/img/escalon_linea_base.png`.
+- **Qué muestra la línea base:** los seis ejes responden **idénticos**: una subida suave sin sobrepaso y sin error final, pese a que A2 carga 3 veces el peso de A4. Es una respuesta ideal, que no depende de la carga: el plugin de Gazebo resuelve la posición por su cuenta. Con el PID esto cambia: la respuesta va a depender de la inercia y de la gravedad de cada eje, y habrá que sintonizarla. Los números de la Tabla 2 son el listón para comparar; el criterio de la fase 2 (sobrepaso < 10 %, asentamiento < 1 s, error < 0,5°) es menos exigente que esta respuesta ideal.
+- **Sin verificar:** el escalón se midió solo desde HOME. La fase 1 lo repite también con el brazo estirado, que es el peor caso de gravedad.
 
 ### Fase 1: Interfaz de esfuerzo y PID que sostiene el brazo
 
