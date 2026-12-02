@@ -1,25 +1,28 @@
 # Presentación: KUKA KR 4 R600 en ROS 2
 
-Presentación del proyecto con la plantilla Beamer **USACH theme** (tema Trigon), sin animaciones ni transiciones. Dura unos 15 minutos: 17 láminas de exposición (con el control PID), más tres anexos y las referencias.
+Presentación formal del proyecto sobre la **plantilla USACH 16:9**, para unos 15 minutos de exposición: 16 diapositivas, la de cierre y un anexo con los comandos para ejecutarlo.
 
 | Archivo | Contenido |
 |---|---|
-| `Presentacion_KR4.pdf` | Presentación compilada |
-| `main.tex` | Preámbulo de la plantilla: datos de portada, colores y paquetes |
-| `frames.tex` | Contenido: cada tema es un diagrama o una tabla, y después el código real |
-| `referencias.bib` | Referencias en formato IEEE |
-| `*.jpg`, `*.png`, `trigon_*.pdf` | Recursos de la plantilla USACH |
+| `Presentacion_KR4.pptx` | La presentación, editable en PowerPoint |
+| `Presentacion_KR4.pdf` | La misma presentación exportada a PDF |
+| `plantilla_usach_16x9.pptx` | Plantilla USACH de origen (portada verde y diapositiva de contenido) |
+| `generar_pptx.py` | Programa que arma la presentación sobre la plantilla |
 
-Las figuras se toman de `../docs/img/`, las mismas de `DOCUMENTACION.md`.
+Las figuras se toman de `../docs/img/`, las mismas de `DOCUMENTACION.md`. Los diagramas (arquitectura, lazo PID, micro-ROS) son formas de PowerPoint, así que se pueden editar directamente.
 
-## Compilar
+## Regenerar
 
-Requiere TeX Live completo (paquetes `beamertheme-trigon`, `sourcesanspro`, `listings`, `tikz`). Sin instalar nada, con Docker:
+Si se cambia el contenido en `generar_pptx.py` (requiere `python-pptx`):
 
 ```bash
-cd Evaluacion_1
-docker run --rm -u $(id -u):$(id -g) -v $PWD:/w -w /w/presentacion texlive/texlive:latest latexmk -pdf main.tex
-cp presentacion/main.pdf presentacion/Presentacion_KR4.pdf
+cd Evaluacion_1/presentacion
+python3 generar_pptx.py plantilla_usach_16x9.pptx Presentacion_KR4.pptx
+soffice --headless --convert-to pdf Presentacion_KR4.pptx
 ```
 
-También compila en Overleaf (web) subiendo esta carpeta junto con `docs/img/`.
+Si se edita el `.pptx` a mano en PowerPoint, no volver a correr el generador: sobrescribe esos cambios.
+
+## Versión anterior en Beamer
+
+`main.tex`, `frames.tex`, `referencias.bib` y los recursos del tema Trigon son la versión anterior en LaTeX (Beamer). Ya no se usan para la exposición; `usach_logo.jpg` sigue en uso en el encabezado de `DOCUMENTACION.md`.

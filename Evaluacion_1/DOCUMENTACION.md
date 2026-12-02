@@ -72,7 +72,7 @@ El proyecto cumple la pauta completa en simulación. Lo único que depende de ha
 | R9 | micro-ROS | ESP32 con joystick, agente y firmware `kr4_joystick` | Joystick simulado con `ros2 topic pub`; placa física pendiente | 🟡 |
 | R10 | Todo con un launchfile | `bringup_launch.py` con argumentos | Un comando levanta todo | ✅ |
 | R11 | Estructura de carpetas | Estándar ROS 2 (Anexo A) | Revisión | ✅ |
-| R12 | Presentación PDF + editable, ≤ 15 min | `presentacion/` (Beamer, plantilla USACH) | Checklist de formato | ✅ |
+| R12 | Presentación PDF + editable, ≤ 15 min | `presentacion/Presentacion_KR4.pptx` y su PDF (plantilla USACH 16:9) | Checklist de formato | ✅ |
 | R13 | Tutorial PDF + editable | Este documento: `DOCUMENTACION.md` (editable) y `docs/tutorial/` (PDF y DOCX) | Checklist de formato | ✅ |
 | R14 | Entrega reproducible | `scripts/make_release.sh` y prueba en un PC limpio con Docker | 47 tests, 6 pasos de integración | ✅ |
 
@@ -678,5 +678,5 @@ Evaluacion_1/
 ├── docs/                             img/, tutorial/ (PDF y DOCX), circuito_joystick.md,
 │                                     pruebas_hardware.md, evidencia/, planes/
 │                                     (PLAN_KR4, PLAN_PID y el de Octavius, solo registro)
-└── presentacion/                     presentación Beamer (PDF y fuentes)
+└── presentacion/                     presentación PowerPoint (plantilla USACH), su PDF y el generador
 ```

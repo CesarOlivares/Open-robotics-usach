@@ -60,7 +60,7 @@ Evaluacion_1/
 ├── scripts/                prueba de integración, prueba en limpio, zip de entrega
 ├── docs/                   tutorial, guía de estudio, figuras, evidencia, pruebas con hardware
 │   └── planes/             plan por fases de cada etapa y su resultado
-├── presentacion/           presentación Beamer (PDF y fuentes)
+├── presentacion/           presentación (PowerPoint con plantilla USACH y su PDF)
 └── DOCUMENTACION.md        documentación técnica y tutorial completo
 ```
 
